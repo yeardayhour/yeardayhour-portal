@@ -2,10 +2,19 @@ import express from 'express'
 import { createServer } from 'http'
 import { Server } from 'socket.io'
 import cors from 'cors'
+import fs from 'fs'
+import path from 'path'
 import { GameManager } from './game'
 
 const app = express()
 app.use(cors())
+
+const staticDir = fs.existsSync(path.join(__dirname, '../public'))
+  ? path.join(__dirname, '../public')
+  : path.join(__dirname, '../../frontend/dist')
+
+app.use('/onecard', express.static(staticDir))
+app.use(express.static(staticDir))
 
 const httpServer = createServer(app)
 const io = new Server(httpServer, {
@@ -73,6 +82,13 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     console.log('Client disconnected:', socket.id)
   })
+})
+
+app.use((req, res, next) => {
+  if (req.method === 'GET' && !req.path.startsWith('/onecard/socket.io')) {
+    return res.sendFile(path.join(staticDir, 'index.html'))
+  }
+  next()
 })
 
 const PORT = process.env.PORT || 8004

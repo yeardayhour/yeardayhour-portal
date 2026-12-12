@@ -1,25 +1,14 @@
-version: "3.9"
-
 services:
-  lolsearch-frontend:
-    build: ./frontend
-    container_name: lolsearch_frontend
-    restart: unless-stopped
-    networks:
-      portal_net:
-        aliases:
-          - lolsearch-web
-
-  lolsearch-backend:
-    build: ./backend
-    container_name: lolsearch_backend
+  lolsearch:
+    build: .
+    container_name: lolsearch
     restart: unless-stopped
     env_file:
       - ./backend/.env
     networks:
       portal_net:
         aliases:
-          - lolsearch-api
+          - lolsearch
 
 networks:
   portal_net:

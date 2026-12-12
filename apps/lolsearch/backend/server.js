@@ -2,12 +2,23 @@ require('dotenv').config();
 const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 8200;
 
 app.use(cors());
 app.use(express.json());
+
+const publicDir = fs.existsSync(path.join(__dirname, 'public'))
+    ? path.join(__dirname, 'public')
+    : path.join(__dirname, '../frontend');
+
+app.use('/lolsearch', express.static(publicDir));
+app.use(express.static(publicDir));
+
+const apiRouter = express.Router();
 
 const RIOT_API_KEY = process.env.RIOT_API_KEY;
 
@@ -21,7 +32,7 @@ const getHeaders = () => ({
     },
 });
 
-app.get('/summoner/:gameName/:tagLine', async (req, res) => {
+apiRouter.get('/summoner/:gameName/:tagLine', async (req, res) => {
     try {
         const { gameName, tagLine } = req.params;
 
@@ -97,7 +108,7 @@ app.get('/summoner/:gameName/:tagLine', async (req, res) => {
     }
 });
 
-app.get('/summoner-search/:gameName', async (req, res) => {
+apiRouter.get('/summoner-search/:gameName', async (req, res) => {
     try {
         const { gameName } = req.params;
         if (!RIOT_API_KEY) {
@@ -159,6 +170,17 @@ app.get('/summoner-search/:gameName', async (req, res) => {
     }
 });
 
+app.use('/lolsearch/api', apiRouter);
+app.use('/api', apiRouter);
+app.use('/', apiRouter);
+
+app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api') && !req.path.startsWith('/lolsearch/api')) {
+        return res.sendFile(path.join(publicDir, 'index.html'));
+    }
+    next();
+});
+
 app.listen(PORT, () => {
-    console.log(`lolsearch backend running on port ${PORT}`);
+    console.log(`lolsearch unified server running on port ${PORT}`);
 });

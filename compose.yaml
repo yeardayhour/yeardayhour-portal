@@ -1,11 +1,11 @@
 # Unified Monorepo Compose (Docker Compose v2)
 # OCI에서는 단일 portal_net 브리지 네트워크 위에서 모든 서비스가 내부 DNS 별칭으로 통신합니다.
-# 외부 호스트에는 오직 portal-hub(80/443)만 개방됩니다.
+# 외부 호스트에는 오직 portal-hub(80/443)만 개방되며, 모든 내부 컨테이너 포트는 80으로 통일되어 있습니다.
 
 services:
   portal-hub:
     image: nginx:alpine
-    container_name: portal_hub
+    container_name: portal-hub
     restart: unless-stopped
     ports:
       - "80:80"
@@ -21,7 +21,7 @@ services:
 
   portal-api:
     build: ./apps/portal-hub/backend
-    container_name: portal_backend
+    container_name: portal-api
     restart: unless-stopped
     volumes:
       - ./apps/portal-hub/backend:/app
@@ -33,7 +33,7 @@ services:
 
   couple:
     build: ./apps/couple
-    container_name: couple_app
+    container_name: couple
     restart: unless-stopped
     volumes:
       - ./apps/couple/data:/app/data
@@ -46,7 +46,7 @@ services:
 
   fastapi-lab:
     build: ./apps/fastapi-lab
-    container_name: fastapi_lab_container
+    container_name: fastapi-lab
     restart: unless-stopped
     volumes:
       - ./apps/fastapi-lab/board_data.json:/app/board_data.json
@@ -57,55 +57,36 @@ services:
 
   strike:
     build: ./apps/strike
+    container_name: strike
     restart: unless-stopped
     networks:
       portal_net:
         aliases:
           - strike
 
-  onecard-web:
-    build:
-      context: ./apps/onecard/frontend
-      dockerfile: Dockerfile
+  onecard:
+    build: ./apps/onecard
+    container_name: onecard
     restart: unless-stopped
     networks:
       portal_net:
         aliases:
-          - onecard-web
+          - onecard
 
-  onecard-ws:
-    build:
-      context: ./apps/onecard/backend
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    networks:
-      portal_net:
-        aliases:
-          - onecard-ws
-
-  lolsearch-web:
-    build: ./apps/lolsearch/frontend
-    container_name: lolsearch_frontend
-    restart: unless-stopped
-    networks:
-      portal_net:
-        aliases:
-          - lolsearch-web
-
-  lolsearch-api:
-    build: ./apps/lolsearch/backend
-    container_name: lolsearch_backend
+  lolsearch:
+    build: ./apps/lolsearch
+    container_name: lolsearch
     restart: unless-stopped
     env_file:
       - ./apps/lolsearch/backend/.env
     networks:
       portal_net:
         aliases:
-          - lolsearch-api
+          - lolsearch
 
   kakaolol:
     build: ./apps/kakaolol
-    container_name: kakao_lol_bot
+    container_name: kakaolol
     restart: unless-stopped
     env_file:
       - ./apps/kakaolol/.env
@@ -120,7 +101,7 @@ services:
 
   youtubesynk:
     build: ./apps/youtubesynk
-    container_name: youtube_synk
+    container_name: youtubesynk
     restart: unless-stopped
     networks:
       portal_net:
@@ -129,6 +110,7 @@ services:
 
   champdle-api:
     build: ./apps/champdle/backend
+    container_name: champdle-api
     restart: unless-stopped
     environment:
       - LOLMANTLE_CHAMPIONS=/data/champions.csv
@@ -144,6 +126,7 @@ services:
 
   champdle-web:
     build: ./apps/champdle/frontend
+    container_name: champdle-web
     restart: unless-stopped
     environment:
       - NUXT_PUBLIC_API_CLIENT_BASE=/champdle/api
@@ -159,10 +142,11 @@ services:
 
   champdle-img:
     image: nginx:alpine
+    container_name: champdle-img
     restart: unless-stopped
     volumes:
-      - ${CHAMPDLE_IMAGES_DIR:-./apps/champdle/images}/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ${CHAMPDLE_IMAGES_DIR:-./apps/champdle/images}:/usr/share/nginx/html:ro
+      - ${CHAMPDLE_IMAGES_DIR:-/home/ubuntu/champdle/images}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${CHAMPDLE_IMAGES_DIR:-/home/ubuntu/champdle/images}:/usr/share/nginx/html:ro
     networks:
       portal_net:
         aliases:
@@ -170,6 +154,7 @@ services:
 
   pokemantle-api:
     build: ./apps/pokemantle/backend
+    container_name: pokemantle-api
     restart: unless-stopped
     environment:
       - POKEMANTLE_POKEDEX=/data/pokedex.csv
@@ -189,6 +174,7 @@ services:
       context: ./apps/pokemantle/frontend
       args:
         - NUXT_APP_BASE_URL=/pokemantle/
+    container_name: pokemantle-web
     restart: unless-stopped
     environment:
       - NUXT_PUBLIC_API_CLIENT_BASE=/pokemantle/api
@@ -204,10 +190,11 @@ services:
 
   pokemantle-img:
     image: nginx:alpine
+    container_name: pokemantle-img
     restart: unless-stopped
     volumes:
-      - ${POKEMANTLE_IMAGES_DIR:-./apps/pokemantle/images}/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ${POKEMANTLE_IMAGES_DIR:-./apps/pokemantle/images}/sprites/sprites/pokemon:/usr/share/nginx/html:ro
+      - ${POKEMANTLE_IMAGES_DIR:-/home/ubuntu/pokemantle/images}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${POKEMANTLE_IMAGES_DIR:-/home/ubuntu/pokemantle/images}/sprites/sprites/pokemon:/usr/share/nginx/html:ro
     networks:
       portal_net:
         aliases:

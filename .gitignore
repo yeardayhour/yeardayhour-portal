@@ -6,6 +6,9 @@
 kakao_tokens.json
 **/kakao_tokens.json
 PRIVATE_HANDOFF.md
+PRIVATE_HANDOFF*.md
+public/assets/aistudio/
+
 
 # Runtime persistent data
 *.db

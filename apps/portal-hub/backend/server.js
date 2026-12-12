@@ -52,7 +52,6 @@ function writeGuestbookData(data) {
 // GET /api/guestbook - Fetch all global entries
 app.get('/api/guestbook', (req, res) => {
   const entries = readGuestbookData();
-  // Return entries without plain passwords for security
   const safeEntries = entries.map(({ password, ...rest }) => rest);
   res.json({ success: true, entries: safeEntries });
 });
@@ -81,7 +80,7 @@ app.post('/api/guestbook', (req, res) => {
 
   console.log(`[Guestbook] New entry from ${newEntry.nickname} at ${dateStr} KST`);
 
-  const safeEntries = entries.map(({ password, ...rest }) => rest);
+  const safeEntries = entries.map(({ password: _pw, ...rest }) => rest);
   res.json({ success: true, entries: safeEntries });
 });
 
@@ -98,7 +97,7 @@ app.delete('/api/guestbook/:id', (req, res) => {
   const targetIdx = entries.findIndex(e => e.id === id);
 
   if (targetIdx === -1) {
-    return res.status(444).json({ error: '해당 방명록 항목을 찾을 수 없습니다.' });
+    return res.status(404).json({ error: '해당 방명록 항목을 찾을 수 없습니다.' });
   }
 
   if (entries[targetIdx].password.trim() !== password.trim()) {
@@ -110,10 +109,10 @@ app.delete('/api/guestbook/:id', (req, res) => {
 
   console.log(`[Guestbook] Entry ${id} deleted`);
 
-  const safeEntries = entries.map(({ password, ...rest }) => rest);
+  const safeEntries = entries.map(({ password: _pw, ...rest }) => rest);
   res.json({ success: true, entries: safeEntries });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`[Portal Hub] Guestbook Backend API running on port ${PORT} (KST Timezone Configured)`);
 });

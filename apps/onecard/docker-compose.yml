@@ -1,25 +1,12 @@
-version: '3'
-
 services:
-  onecard_frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+  onecard:
+    build: .
+    container_name: onecard
     restart: unless-stopped
     networks:
       portal_net:
         aliases:
-          - onecard-web
-
-  onecard_backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    networks:
-      portal_net:
-        aliases:
-          - onecard-ws
+          - onecard
 
 networks:
   portal_net:

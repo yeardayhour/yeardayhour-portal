@@ -17,7 +17,7 @@ const io = new Server(httpServer, {
   path: '/strike/socket.io'
 });
 
-const PORT = process.env.PORT || 80;
+const PORT = Number(process.env.PORT) || 80;
 
 // Dice faces: 2, 3, 4, 5, 6, 'X'
 const rollRandomDie = () => {
@@ -32,6 +32,7 @@ function generateRoomCode() {
   return 'STRIKE-' + Math.floor(1000 + Math.random() * 9000);
 }
 
+export function registerStrikeSockets(io) {
 io.on('connection', (socket) => {
   console.log(`[Socket] Client connected: ${socket.id}`);
 
@@ -153,7 +154,7 @@ io.on('connection', (socket) => {
       room.message = `🔥 ${activePlayer.name} 님이 올인(ALL IN)을 시도합니다!`;
 
       // Evaluate after rolling animation
-      setTimeout(() => evaluateServerArena(room, roomCode, activePlayer), 1500);
+      setTimeout(() => evaluateServerArena(io, room, roomCode, activePlayer), 1500);
     } else {
       // Single die throw
       activePlayer.diceCount--;
@@ -161,7 +162,7 @@ io.on('connection', (socket) => {
       room.message = `🎲 ${activePlayer.name} 님이 주사위를 던졌습니다!`;
 
       // Evaluate after rolling animation
-      setTimeout(() => evaluateServerArena(room, roomCode, activePlayer), 1200);
+      setTimeout(() => evaluateServerArena(io, room, roomCode, activePlayer), 1200);
     }
 
     room.turnState = 'evaluating';
@@ -178,7 +179,7 @@ io.on('connection', (socket) => {
     if (room.turnState !== 'can_pass_or_roll') return;
 
     room.message = `${activePlayer.name} 님이 턴을 넘겼습니다.`;
-    serverNextTurn(room, roomCode);
+    serverNextTurn(io, room, roomCode);
   });
 
   // Reaction / Chat Emoji
@@ -211,9 +212,10 @@ io.on('connection', (socket) => {
     }
   });
 });
+}
 
 // Server Arena Evaluation Logic
-function evaluateServerArena(room, roomCode, activePlayer) {
+function evaluateServerArena(io, room, roomCode, activePlayer) {
   // 1. Remove 'X's
   const initialCount = room.arenaDice.length;
   room.arenaDice = room.arenaDice.filter(d => d !== 'X');
@@ -244,7 +246,7 @@ function evaluateServerArena(room, roomCode, activePlayer) {
     io.to(roomCode).emit('arena_evaluated', { roomState: room, matchedCount: matchedDiceCount, xCount: xRemovedCount });
     
     setTimeout(() => {
-      serverNextTurn(room, roomCode);
+      serverNextTurn(io, room, roomCode);
     }, 1800);
   } else {
     if (xRemovedCount > 0) {
@@ -257,7 +259,7 @@ function evaluateServerArena(room, roomCode, activePlayer) {
       room.turnState = 'can_pass_or_roll';
     } else {
       setTimeout(() => {
-        serverNextTurn(room, roomCode);
+        serverNextTurn(io, room, roomCode);
       }, 1500);
     }
 
@@ -265,7 +267,7 @@ function evaluateServerArena(room, roomCode, activePlayer) {
   }
 }
 
-function serverNextTurn(room, roomCode) {
+function serverNextTurn(io, room, roomCode) {
   const currentPlayer = room.players[room.currentPlayerIndex];
   if (currentPlayer.diceCount <= 0 && !currentPlayer.isEliminated) {
     currentPlayer.isEliminated = true;
@@ -305,15 +307,20 @@ function serverNextTurn(room, roomCode) {
   io.to(roomCode).emit('turn_changed', room);
 }
 
-// Serve Static Frontend
-const distPath = path.join(__dirname, '../dist');
-app.use('/strike', express.static(distPath));
-app.use(express.static(distPath));
+const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMainModule) {
+  registerStrikeSockets(io);
 
-app.get('*', (req, res) => {
-  res.sendFile(path.join(distPath, 'index.html'));
-});
+  // Serve Static Frontend
+  const distPath = path.join(__dirname, '../dist');
+  app.use('/strike', express.static(distPath));
+  app.use(express.static(distPath));
 
-httpServer.listen(PORT, () => {
-  console.log(`[Strike] Game Server running on port ${PORT}`);
-});
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`[Strike] Game Server running on port ${PORT}`);
+  });
+}

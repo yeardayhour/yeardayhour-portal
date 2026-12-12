@@ -39,8 +39,8 @@ const playerId = ref<string>('')
 
 export const useSocket = () => {
   if (!socket.value) {
-    // In dev, connect to localhost:8004. In production, connect to same host (handled by nginx proxy)
-    const serverUrl = window.location.hostname === 'localhost' ? 'http://localhost:8004' : '/'
+    // In standalone Vite dev (5173), connect to localhost:8004. Otherwise connect to same host/origin
+    const serverUrl = (window.location.hostname === 'localhost' && window.location.port === '5173') ? 'http://localhost:8004' : '/'
     socket.value = io(serverUrl, {
       path: '/onecard/socket.io/'
     })

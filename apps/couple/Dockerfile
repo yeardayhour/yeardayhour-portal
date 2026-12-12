@@ -14,8 +14,8 @@ COPY static ./static
 RUN mkdir -p /app/data
 
 ENV DB_PATH=/app/data/couple.db
-ENV PORT=8010
+ENV PORT=80
 
-EXPOSE 8010
+EXPOSE 80
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8010"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "80"]

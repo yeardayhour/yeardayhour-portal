@@ -22,14 +22,14 @@
 | 폴더 (`apps/*`) | 외부 URL 경로 | `portal_net` 별칭 & 내부 포트 | 기술 스택 | 비고 |
 | :--- | :--- | :--- | :--- | :--- |
 | `apps/portal-hub` | `/` | `portal-hub:80/443` | Nginx Alpine | 리버스 프록시 + 포털 대문 |
-| `apps/portal-hub/backend` | `/api/guestbook` | `portal-api:8006` | Node / Express | 방명록 JSON 영속화 |
-| `apps/couple` | `/couple/` *(Hidden)* | `couple:8010` | Python FastAPI + SQLite | `config.js` 카드 미노출 |
-| `apps/fastapi-lab` | `/fastapi/` | `fastapi-lab:8002` | Python FastAPI + WebSocket | 실시간 화이트보드 |
+| `apps/portal-hub/backend` | `/api/guestbook` | `portal-api:80` | Node / Express | 방명록 JSON 영속화 |
+| `apps/couple` | `/couple/` *(Hidden)* | `couple:80` | Python FastAPI + SQLite | `config.js` 카드 미노출 |
+| `apps/fastapi-lab` | `/fastapi/` | `fastapi-lab:80` | Python FastAPI + WebSocket | 실시간 화이트보드 |
 | `apps/strike` | `/strike/` | `strike:80` | Vue 3 + Node | 주사위 보드게임 |
-| `apps/onecard` | `/onecard/`<br>`/onecard/socket.io/` | `onecard-web:80`<br>`onecard-ws:8004` | Vue 3 + Socket.IO | 실시간 원카드 |
-| `apps/lolsearch` | `/lolsearch/`<br>`/lolsearch/api/` | `lolsearch-web:80`<br>`lolsearch-api:8200` | Static Nginx + Express | Riot API 키 필요 |
-| `apps/kakaolol` | `/kakaolol/` | `kakaolol:8007` | FastAPI + APScheduler | Riot/Kakao 키 및 토큰 필요 |
-| `apps/youtubesynk` | `/youtubesynk/`<br>`/youtubesynk/ws` | `youtubesynk:8008` | Python FastAPI + WS | 유튜브 동시 시청 |
+| `apps/onecard` | `/onecard/`<br>`/onecard/socket.io/` | `onecard:80` | Vue 3 + Express + Socket.IO | 정적/WS 통합 단일 컨테이너 |
+| `apps/lolsearch` | `/lolsearch/`<br>`/lolsearch/api/` | `lolsearch:80` | Static + Express | 정적/API 통합 단일 컨테이너 (Riot API 키 필요) |
+| `apps/kakaolol` | `/kakaolol/` | `kakaolol:80` | FastAPI + APScheduler | Riot/Kakao 키 및 토큰 필요 |
+| `apps/youtubesynk` | `/youtubesynk/`<br>`/youtubesynk/ws` | `youtubesynk:80` | Python FastAPI + WS | 유튜브 동시 시청 |
 | `apps/champdle` | `/champdle/`<br>`/champdle/api/`<br>`/champdle/sprites/` | `champdle-web:80`<br>`champdle-api:80`<br>`champdle-img:80` | Nuxt 3 + FastAPI + Nginx | 대용량 `images/`는 OCI 외부 마운트 |
 | `apps/pokemantle` | `/pokemantle/`<br>`/pokemantle/api/`<br>`/pokemantle/sprites/` | `pokemantle-web:80`<br>`pokemantle-api:80`<br>`pokemantle-img:80` | Nuxt 3 + FastAPI + Nginx | 대용량 `images/`(3.1GB)는 OCI 외부 마운트 |
 
@@ -54,7 +54,7 @@ OCI 서버는 **Docker Compose v2**(`docker compose`, v2.40.3)를 사용합니�
 docker compose build couple && docker compose up -d couple
 
 # portal-hub Nginx 설정 문법 검증 및 무중단 리로드
-docker exec portal_hub nginx -t && docker exec portal_hub nginx -s reload
+docker exec portal-hub nginx -t && docker exec portal-hub nginx -s reload
 
 # 헬스체크
 for p in "/" "/api/guestbook" "/fastapi/" "/strike/" "/onecard/" "/pokemantle/" "/champdle/" "/lolsearch/" "/kakaolol/" "/youtubesynk/" "/couple/"; do
