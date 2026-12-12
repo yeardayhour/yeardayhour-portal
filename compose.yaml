@@ -161,8 +161,8 @@ services:
     image: nginx:alpine
     restart: unless-stopped
     volumes:
-      - ${CHAMPDLE_IMAGES_DIR:-/home/ubuntu/champdle/images}/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ${CHAMPDLE_IMAGES_DIR:-/home/ubuntu/champdle/images}:/usr/share/nginx/html:ro
+      - ${CHAMPDLE_IMAGES_DIR:-./apps/champdle/images}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${CHAMPDLE_IMAGES_DIR:-./apps/champdle/images}:/usr/share/nginx/html:ro
     networks:
       portal_net:
         aliases:
@@ -206,8 +206,8 @@ services:
     image: nginx:alpine
     restart: unless-stopped
     volumes:
-      - ${POKEMANTLE_IMAGES_DIR:-/home/ubuntu/pokemantle/images}/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ${POKEMANTLE_IMAGES_DIR:-/home/ubuntu/pokemantle/images}/sprites/sprites/pokemon:/usr/share/nginx/html:ro
+      - ${POKEMANTLE_IMAGES_DIR:-./apps/pokemantle/images}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${POKEMANTLE_IMAGES_DIR:-./apps/pokemantle/images}/sprites/sprites/pokemon:/usr/share/nginx/html:ro
     networks:
       portal_net:
         aliases:
