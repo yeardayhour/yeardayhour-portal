@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  youtube-synk:
+    build: .
+    container_name: youtube_synk
+    restart: unless-stopped
+    networks:
+      portal_net:
+        aliases:
+          - youtubesynk
+
+networks:
+  portal_net:
+    external: true

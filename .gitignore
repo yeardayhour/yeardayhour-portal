@@ -1,0 +1,52 @@
+# Secrets & local-only handoff
+.env
+**/.env
+*.pem
+*.key
+kakao_tokens.json
+**/kakao_tokens.json
+PRIVATE_HANDOFF.md
+
+# Runtime persistent data
+*.db
+*.sqlite
+guestbook.json
+**/guestbook.json
+board_data.json
+**/board_data.json
+champdle_records.json
+**/champdle_records.json
+apps/kakaolol/config.json
+apps/kakaolol/data/
+apps/couple/data/
+.well-known/
+
+# Heavy static sprite/image blobs (mounted externally on OCI)
+apps/champdle/images/
+apps/pokemantle/images/
+**/raw/
+
+# Dependencies & build artifacts
+node_modules/
+**/node_modules/
+.nuxt/
+**/.nuxt/
+.output/
+**/.output/
+dist/
+**/dist/
+venv*/
+.venv*/
+**/venv*/
+**/.venv*/
+__pycache__/
+**/__pycache__/
+*.py[co]
+*.tar
+*.tar.gz
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

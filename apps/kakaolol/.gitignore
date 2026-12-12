@@ -1,0 +1,5 @@
+.env
+kakao_tokens.json
+__pycache__/
+*.pyc
+.venv/

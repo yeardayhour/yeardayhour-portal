@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <base href="./">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>실시간 플레이그라운드 보드</title>
+    <link rel="stylesheet" href="static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="ui-layer">
+        <header class="glass-panel">
+            <h1>🎨 Playground Board</h1>
+            <div class="status-indicator">
+                <span id="connection-status" class="status-dot"></span>
+                <span id="user-count">0명 접속중</span>
+            </div>
+        </header>
+        
+        <div class="toolbar glass-panel">
+            <div class="tool-group">
+                <button id="btn-pan" class="tool-btn" title="화면 이동">🖐️</button>
+                <button id="btn-draw" class="tool-btn active" title="그리기">✏️</button>
+                <button id="btn-text" class="tool-btn" title="텍스트 입력">🔤</button>
+                <button id="btn-undo" class="tool-btn" title="실행 취소">↩️</button>
+                <button id="btn-eraser" class="tool-btn" title="지우개">🧹</button>
+            </div>
+            
+            <div class="divider"></div>
+            
+            <div class="tool-group color-picker">
+                <input type="color" id="color-input" value="#ffffff">
+            </div>
+            
+            <div class="tool-group size-picker">
+                <label for="size-input">굵기</label>
+                <input type="range" id="size-input" min="1" max="20" value="3">
+            </div>
+            
+            <div class="divider"></div>
+            
+            <div class="tool-group">
+                <select id="bg-select" class="theme-select" title="배경 모드 선택">
+                    <option value="dark">🌑 다크</option>
+                    <option value="light">☀️ 화이트보드</option>
+                    <option value="grid">📐 모눈종이</option>
+                    <option value="board">🟩 초록 칠판</option>
+                </select>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="tool-group zoom-controls">
+                <button id="btn-zoom-out" class="tool-btn" title="축소 (Zoom Out)">➖</button>
+                <button id="btn-zoom-in" class="tool-btn" title="확대 (Zoom In)">➕</button>
+            </div>
+
+            <div class="divider"></div>
+            
+            <button id="btn-clear" class="tool-btn danger" title="모두 지우기">🗑️ 전체 지우기</button>
+        </div>
+        
+        <div id="text-input-container" class="hidden">
+            <input type="text" id="text-input" placeholder="여기에 텍스트를 입력하고 Enter..." autocomplete="off">
+            <button id="btn-submit-text">입력</button>
+        </div>
+    </div>
+    
+    <canvas id="board-canvas"></canvas>
+
+    <script src="static/app.js"></script>
+</body>
+</html>

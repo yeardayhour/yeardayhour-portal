@@ -1,0 +1,52 @@
+version: "3.9"
+services:
+  backend:
+    build: ./backend
+    environment:
+      - POKEMANTLE_POKEDEX=/data/pokedex.csv
+      - POKEMANTLE_NAME_MAP=/data/name_map.csv
+      - POKEMANTLE_OLD_SECRET=/data/old_secret.csv
+      - POKEMANTLE_PRODUCTION=True
+      - POKEMANTLE_CORS_ORIGIN=*
+    volumes:
+      - ./data:/data
+    networks:
+      default:
+      portal_net:
+        aliases:
+          - pokemantle-api
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        - NUXT_APP_BASE_URL=/pokemantle/
+    environment:
+      - NUXT_PUBLIC_API_CLIENT_BASE=/pokemantle/api
+      - NUXT_PUBLIC_SPRITE_BASE=/pokemantle/sprites
+      - NUXT_API_SERVER_BASE=http://backend:80
+      - POKEMANTLE_PRODUCTION=True
+      - NUXT_APP_BASE_URL=/pokemantle/
+      - NUXT_PUBLIC_FRONTEND_BASE=https://yeardayhour.duckdns.org/pokemantle
+    networks:
+      default:
+      portal_net:
+        aliases:
+          - pokemantle-web
+
+  sprite:
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - "./images/nginx.conf:/etc/nginx/nginx.conf:ro"
+      - "./images/sprites/sprites/pokemon:/usr/share/nginx/html:ro"
+    networks:
+      default:
+      portal_net:
+        aliases:
+          - pokemantle-img
+
+networks:
+  default:
+  portal_net:
+    external: true

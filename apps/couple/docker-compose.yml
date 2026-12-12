@@ -1,0 +1,19 @@
+version: "3.8"
+
+services:
+  couple-app:
+    build: .
+    container_name: couple_app
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DB_PATH=/app/data/couple.db
+    networks:
+      portal_net:
+        aliases:
+          - couple
+
+networks:
+  portal_net:
+    external: true

@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  strike_web:
+    build: .
+    restart: unless-stopped
+    networks:
+      portal_net:
+        aliases:
+          - strike
+
+networks:
+  portal_net:
+    external: true

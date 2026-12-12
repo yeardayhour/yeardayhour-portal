@@ -1,0 +1,49 @@
+version: "3.9"
+
+services:
+  backend:
+    build: ./backend
+    environment:
+      - LOLMANTLE_CHAMPIONS=/data/champions.csv
+      - LOLMANTLE_NAME_MAP=/data/name_map.csv
+      - LOLMANTLE_PRODUCTION=True
+      - LOLMANTLE_CORS_ORIGIN=*
+    volumes:
+      - ./data:/data
+    networks:
+      default:
+      portal_net:
+        aliases:
+          - champdle-api
+
+  frontend:
+    build: ./frontend
+    environment:
+      - NUXT_PUBLIC_API_CLIENT_BASE=/champdle/api
+      - NUXT_PUBLIC_SPRITE_BASE=/champdle/sprites
+      - NUXT_API_SERVER_BASE=http://backend:80
+      - NUXT_APP_BASE_URL=/champdle/
+      - NUXT_PUBLIC_FRONTEND_BASE=https://yeardayhour.duckdns.org/champdle
+      - LOLMANTLE_PRODUCTION=True
+    networks:
+      default:
+      portal_net:
+        aliases:
+          - champdle-web
+
+  sprite:
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - "./images/nginx.conf:/etc/nginx/nginx.conf:ro"
+      - "./images:/usr/share/nginx/html:ro"
+    networks:
+      default:
+      portal_net:
+        aliases:
+          - champdle-img
+
+networks:
+  default:
+  portal_net:
+    external: true

@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  kakao-lol:
+    build: .
+    container_name: kakao_lol_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./kakao_tokens.json:/app/kakao_tokens.json
+      - ./config.json:/app/config.json
+      - ./data:/app/data
+    networks:
+      portal_net:
+        aliases:
+          - kakaolol
+
+networks:
+  portal_net:
+    external: true

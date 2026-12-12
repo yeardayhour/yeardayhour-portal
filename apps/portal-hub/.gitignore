@@ -1,0 +1,7 @@
+node_modules/
+backend/node_modules/
+backend/guestbook.json
+.well-known/
+.env
+.DS_Store
+Thumbs.db

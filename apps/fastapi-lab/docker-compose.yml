@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  fastapi-lab:
+    build: .
+    container_name: fastapi_lab_container
+    restart: unless-stopped
+    volumes:
+      - ./board_data.json:/app/board_data.json
+    networks:
+      portal_net:
+        aliases:
+          - fastapi-lab
+
+networks:
+  portal_net:
+    external: true
