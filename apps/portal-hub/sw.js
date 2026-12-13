@@ -1,10 +1,10 @@
-const CACHE_NAME = 'yeardayhour-portal-v15';
+const CACHE_NAME = 'yeardayhour-portal-v16';
 const PORTAL_SHELL_ASSETS = [
   '/',
   '/index.html',
-  '/styles.css?v=15.0',
-  '/config.js?v=5.0',
-  '/script.js?v=15.0',
+  '/styles.css?v=16.0',
+  '/config.js?v=6.0',
+  '/script.js?v=16.0',
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/pwa-192x192.png',

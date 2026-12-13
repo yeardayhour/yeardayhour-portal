@@ -284,15 +284,19 @@ document.addEventListener("DOMContentLoaded", () => {
   if (mcBtn) {
     mcBtn.addEventListener("click", () => {
       const host = config.mcServerHost || "yeardayhour.duckdns.org";
-      const extra = latestMcInfo?.online
-        ? ` (${latestMcInfo.version || "Online"} · ${latestMcInfo.playersOnline}/${latestMcInfo.playersMax}명)`
-        : " (현재 오프라인)";
+      let extra = " (현재 오프라인)";
+      if (latestMcInfo?.online) {
+        const players = Array.isArray(latestMcInfo.samplePlayers) && latestMcInfo.samplePlayers.length > 0
+          ? ` · 접속 중: ${latestMcInfo.samplePlayers.join(", ")}`
+          : "";
+        extra = ` (${latestMcInfo.version || "Online"} · ${latestMcInfo.playersOnline}/${latestMcInfo.playersMax}명${players})`;
+      }
       copyToClipboard(host, `마인크래프트 서버 주소 ${host} 복사됨${extra}`);
     });
   }
 
   fetchMinecraftStatus();
-  setInterval(fetchMinecraftStatus, 30000);
+  setInterval(fetchMinecraftStatus, 15000);
 
   // =========================================================================
   // 6. Unified Switch Console + Asymmetric Bento Catalog + Pin + Live Health

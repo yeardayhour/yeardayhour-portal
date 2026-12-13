@@ -6,7 +6,7 @@ import crypto from 'crypto';
 const ALLOWED_REACTIONS = ['👍', '❤️', '🎮'];
 const PRESENCE_TTL_MS = 45_000;
 const STATUS_CACHE_MS = 15_000;
-const MC_CACHE_MS = 20_000;
+const MC_CACHE_MS = 8_000;
 
 function getKSTDateString() {
   const kstNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
@@ -82,24 +82,30 @@ function extractMotd(desc) {
   return text.replace(/§[0-9a-fk-or]/gi, '').trim();
 }
 
-function pingMinecraftServer(host, port, timeoutMs = 2000) {
-  return new Promise((resolve) => {
+function pingSingleMinecraftTarget(connectHost, handshakeHost, port, timeoutMs = 2500) {
+  return new Promise((resolve, reject) => {
     const started = Date.now();
     let settled = false;
-    const finish = (result) => {
+    const finishOk = (result) => {
       if (settled) return;
       settled = true;
       try { socket.destroy(); } catch (_e) {}
       resolve(result);
     };
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      try { socket.destroy(); } catch (_e) {}
+      reject(new Error('offline'));
+    };
 
-    const socket = net.createConnection({ host, port });
+    const socket = net.createConnection({ host: connectHost, port });
     socket.setTimeout(timeoutMs);
 
     let chunks = Buffer.alloc(0);
 
     socket.on('connect', () => {
-      const hostBuf = Buffer.from(host, 'utf8');
+      const hostBuf = Buffer.from(handshakeHost, 'utf8');
       const portBuf = Buffer.alloc(2);
       portBuf.writeUInt16BE(port, 0);
 
@@ -125,11 +131,11 @@ function pingMinecraftServer(host, port, timeoutMs = 2000) {
 
       const packetId = readVarInt(chunks, packetStart);
       if (!packetId || packetId.value !== 0x00) {
-        return finish({ online: false, host, port });
+        return fail();
       }
       const strLen = readVarInt(chunks, packetStart + packetId.length);
       if (!strLen) {
-        return finish({ online: false, host, port });
+        return fail();
       }
       const jsonStart = packetStart + packetId.length + strLen.length;
       if (chunks.length < jsonStart + strLen.value) return;
@@ -140,9 +146,9 @@ function pingMinecraftServer(host, port, timeoutMs = 2000) {
         const samplePlayers = Array.isArray(info.players?.sample)
           ? info.players.sample.map((p) => p?.name).filter(Boolean).slice(0, 8)
           : [];
-        finish({
+        finishOk({
           online: true,
-          host,
+          host: handshakeHost,
           port,
           playersOnline: Number(info.players?.online ?? 0),
           playersMax: Number(info.players?.max ?? 0),
@@ -152,17 +158,28 @@ function pingMinecraftServer(host, port, timeoutMs = 2000) {
           latencyMs: Date.now() - started,
         });
       } catch (_err) {
-        finish({ online: false, host, port });
+        fail();
       }
     });
 
-    socket.on('timeout', () => finish({ online: false, host, port }));
-    socket.on('error', () => finish({ online: false, host, port }));
-    socket.on('close', () => finish({ online: false, host, port }));
+    socket.on('timeout', fail);
+    socket.on('error', fail);
+    socket.on('close', fail);
   });
 }
 
-async function probeHttpService(url, timeoutMs = 1800) {
+async function pingMinecraftServer(connectHosts, handshakeHost, port, timeoutMs = 2500) {
+  const uniqueHosts = Array.from(new Set(connectHosts.filter(Boolean)));
+  try {
+    return await Promise.any(
+      uniqueHosts.map((h) => pingSingleMinecraftTarget(h, handshakeHost, port, timeoutMs))
+    );
+  } catch (_allFailed) {
+    return { online: false, host: handshakeHost, port };
+  }
+}
+
+async function probeHttpService(url, timeoutMs = 2500) {
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -393,15 +410,20 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
   // 4. Minecraft Server Live Status (/api/minecraft)
   let mcCache = null;
   let mcCacheAt = 0;
-  const mcHost = process.env.MC_HOST || 'yeardayhour.duckdns.org';
+  const mcPublicHost = process.env.MC_PUBLIC_HOST || 'yeardayhour.duckdns.org';
   const mcPort = Number(process.env.MC_PORT || 25565);
+  const mcTargets = process.env.MC_HOST
+    ? [process.env.MC_HOST, mcPublicHost]
+    : isDocker
+      ? ['host.docker.internal', 'mc_server', '172.17.0.1', mcPublicHost]
+      : [mcPublicHost];
 
   router.get('/api/minecraft', async (_req, res) => {
     const now = Date.now();
     if (mcCache && now - mcCacheAt < MC_CACHE_MS) {
       return res.json(mcCache);
     }
-    const result = await pingMinecraftServer(mcHost, mcPort, 1800);
+    const result = await pingMinecraftServer(mcTargets, mcPublicHost, mcPort, 2500);
     mcCache = { ...result, updatedAt: now };
     mcCacheAt = now;
     return res.json(mcCache);
