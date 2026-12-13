@@ -1,103 +1,98 @@
 <template>
   <div
-    class="mb-4 px-4 pt-4 pb-6 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 dark:text-slate-300 rounded shadow-sm"
+    class="p-5 bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[var(--text-primary)] rounded-2xl space-y-4"
   >
-    <p class="text-xl font-bold">
-      {{ $t("share-title", { puzzle_number: String(state.puzzle_number) }) }}
-    </p>
-    <p v-if="!is_hide_answer" class="text-md font-bold mt-2">
-      {{
-        $t("share-champion-name", {
-          name: state.translateChampionName(
-            state.statistics?.last_correct_guess?.name,
-            false
-          ),
-        })
-      }}
-    </p>
+    <div>
+      <p class="font-display text-lg font-bold">
+        {{ $t("share-title", { puzzle_number: String(state.puzzle_number) }) }}
+      </p>
+      <p v-if="!is_hide_answer" class="text-sm font-semibold text-[var(--accent)] mt-1">
+        {{
+          $t("share-champion-name", {
+            name: state.translateChampionName(
+              state.statistics?.last_correct_guess?.name,
+              false
+            ),
+          })
+        }}
+      </p>
+    </div>
 
-    <!-- Stats 3-Grid (Guess Count, Best Rank, Worst Rank) -->
-    <div class="grid grid-cols-1 zs:grid-cols-2 xs:grid-cols-3 gap-2">
-      <div>
-        <p class="text-sm font-medium text-gray-500 dark:text-slate-400 mt-3">
+    <div class="grid grid-cols-1 zs:grid-cols-2 xs:grid-cols-3 gap-3">
+      <div class="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-hairline)]">
+        <p class="text-xs font-medium text-[var(--text-muted)]">
           {{ $t("share-guess-count-title") }}
         </p>
-        <p class="mt-1">
-          <span class="inline-block text-2xl font-medium leading-none">
-            {{ $t("share-guess-count-value", { value: String(guessCount) }) }}
-          </span>
+        <p class="mt-1 font-mono-num text-xl font-bold">
+          {{ $t("share-guess-count-value", { value: String(guessCount) }) }}
         </p>
       </div>
-      <div>
-        <p class="text-sm font-medium text-gray-500 dark:text-slate-400 mt-3">
+      <div class="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-hairline)]">
+        <p class="text-xs font-medium text-[var(--text-muted)]">
           {{ $t("share-best-rank-title") }}
         </p>
-        <p class="mt-1">
-          <span class="inline-block text-2xl font-medium leading-none">
-            {{ $t("share-best-rank-value", { value: String(bestRank) }) }}
-          </span>
+        <p class="mt-1 font-mono-num text-xl font-bold">
+          {{ $t("share-best-rank-value", { value: String(bestRank) }) }}
         </p>
       </div>
-
-      <div>
-        <p class="text-sm font-medium text-gray-500 dark:text-slate-400 mt-3">
+      <div class="p-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-hairline)]">
+        <p class="text-xs font-medium text-[var(--text-muted)]">
           {{ $t("share-worst-rank-title") }}
         </p>
-        <p class="mt-1">
-          <span class="inline-block text-2xl font-medium leading-none text-rose-500 dark:text-rose-400">
-            {{ $t("share-worst-rank-value", { value: String(worstRank) }) }}
-          </span>
+        <p class="mt-1 font-mono-num text-xl font-bold text-[var(--danger)]">
+          {{ $t("share-worst-rank-value", { value: String(worstRank) }) }}
         </p>
       </div>
     </div>
 
-    <!-- Action Buttons -->
-    <div class="flex flex-wrap items-center justify-end gap-2 mt-4">
-      <button
-        class="py-2 px-3 text-sm font-medium text-indigo-600 dark:text-indigo-200 border border-indigo-600 dark:border-indigo-200 rounded shadow-sm hover:bg-indigo-600 dark:hover:bg-indigo-800 hover:text-white active:bg-indigo-500 focus:outline-none"
-        @click="copyToClipboard"
-      >
-        {{ $t("share-button") }}
-      </button>
-
-      <button
-        class="py-2 px-3 text-sm font-medium text-indigo-600 dark:text-indigo-200 border border-indigo-600 dark:border-indigo-200 rounded shadow-sm hover:bg-indigo-600 dark:hover:bg-indigo-800 hover:text-white active:bg-indigo-500 focus:outline-none"
-        @click="showRankList"
-      >
-        {{ $t("show-rank-list-button") }}
-      </button>
-
-      <!-- 기록하기 버튼 ('오늘'의 퍼즐일 때만 표시) -->
-      <button
-        v-if="isTodayPuzzle"
-        class="py-2 px-3 text-sm font-medium text-white bg-indigo-600 dark:bg-indigo-500 rounded shadow-sm hover:bg-indigo-700 dark:hover:bg-indigo-400 active:bg-indigo-800 focus:outline-none transition-colors"
-        @click="toggleRecordForm"
-      >
-        {{ isRecorded ? $t('share-recorded-button') : $t('share-record-button') }}
-      </button>
-    </div>
-
-    <div class="inline-flex items-center w-full justify-end mt-3">
-      <input
-        v-model="is_hide_answer"
-        class="appearance-none h-4 w-4 mr-2 rounded-sm bg-white checked:bg-indigo-600 cursor-pointer"
-        type="checkbox"
-        id="shareHideAnswer"
-      />
-      <label
-        class="inline-block text-xs text-gray-500 dark:text-slate-400"
-        for="shareHideAnswer"
-      >
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <label class="inline-flex items-center text-xs text-[var(--text-secondary)] cursor-pointer" for="shareHideAnswer">
+        <input
+          v-model="is_hide_answer"
+          class="h-4 w-4 mr-2 rounded border-[var(--border-strong)] text-[var(--accent)] cursor-pointer"
+          type="checkbox"
+          id="shareHideAnswer"
+        />
         {{ $t("share-hide-answer-checkbox-label") }}
       </label>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="h-9 px-3.5 text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] rounded-xl cursor-pointer transition-colors"
+          @click="copyToClipboard"
+        >
+          {{ $t("share-button") }}
+        </button>
+
+        <button
+          type="button"
+          class="h-9 px-3.5 text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] rounded-xl cursor-pointer transition-colors"
+          @click="showRankList"
+        >
+          {{ $t("show-rank-list-button") }}
+        </button>
+
+        <button
+          v-if="isTodayPuzzle"
+          type="button"
+          class="h-9 px-3.5 text-xs font-semibold text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)] rounded-xl cursor-pointer transition-colors"
+          @click="toggleRecordForm"
+        >
+          {{ isRecorded ? $t('share-recorded-button') : $t('share-record-button') }}
+        </button>
+      </div>
     </div>
 
-    <!-- 기록하기 입력 폼 영역 -->
-    <div v-if="showForm && isTodayPuzzle" class="mt-4 p-4 bg-slate-50 dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 rounded-lg">
-      <h4 class="font-bold text-sm text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5 mb-2">
-        <span>{{ $t('share-record-form-title') }}</span>
+    <p v-if="statusNotice" class="text-xs font-semibold text-[var(--accent)] text-right">
+      {{ statusNotice }}
+    </p>
+
+    <div v-if="showForm && isTodayPuzzle" class="p-4 bg-[var(--bg-elevated)] border border-[var(--border-hairline)] rounded-xl space-y-3">
+      <h4 class="font-display font-bold text-sm text-[var(--text-primary)]">
+        {{ $t('share-record-form-title') }}
       </h4>
-      <p class="text-xs text-gray-600 dark:text-slate-400 mb-3">
+      <p class="text-xs text-[var(--text-secondary)]">
         {{ $t('share-record-summary', { guessCount: String(guessCount), bestRank: String(bestRank), worstRank: String(worstRank) }) }}
       </p>
 
@@ -106,29 +101,29 @@
           v-model="nicknameInput"
           type="text"
           :placeholder="$t('share-nickname-placeholder')"
-          class="flex-1 px-3 py-1.5 text-sm bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          class="flex-1 h-9 px-3 text-sm bg-[var(--bg-input)] border border-[var(--border-hairline)] rounded-xl focus:outline-none focus:border-[var(--accent)]"
           :disabled="isSubmitting || isRecorded"
         />
         <button
+          type="button"
           @click="submitRecord"
-          class="px-4 py-1.5 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 disabled:opacity-50 rounded transition-all"
+          class="h-9 px-4 text-xs font-semibold text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
           :disabled="isSubmitting || isRecorded"
         >
           {{ isSubmitting ? $t('share-saving') : (isRecorded ? $t('share-saved') : $t('share-save-button')) }}
         </button>
       </div>
 
-      <!-- 리더보드 목록 -->
-      <div v-if="savedRecords.length > 0" class="mt-4 pt-3 border-t border-gray-200 dark:border-slate-800">
-        <p class="text-xs font-bold text-gray-700 dark:text-slate-300 mb-2">
+      <div v-if="savedRecords.length > 0" class="pt-3 border-t border-[var(--border-hairline)]">
+        <p class="text-xs font-semibold text-[var(--text-secondary)] mb-2">
           {{ $t('share-leaderboard-title', { count: String(savedRecords.length) }) }}
         </p>
-        <div class="max-h-40 overflow-y-auto divide-y divide-gray-200 dark:divide-slate-800 text-xs">
+        <div class="max-h-40 overflow-y-auto divide-y divide-[var(--border-hairline)] text-xs">
           <div v-for="(rec, idx) in savedRecords" :key="idx" class="py-1.5 flex justify-between items-center">
-            <span class="font-semibold text-indigo-600 dark:text-indigo-400">
+            <span class="font-semibold text-[var(--accent)]">
               #{{ idx + 1 }} {{ rec.nickname || $t('share-anonymous') }}
             </span>
-            <span class="text-gray-500 dark:text-slate-400">
+            <span class="font-mono-num text-[var(--text-muted)]">
               {{ $t('share-leaderboard-item', { guesses: String(rec.guess_count), best: String(rec.best_rank), worst: String(rec.worst_rank) }) }}
             </span>
           </div>
@@ -147,35 +142,34 @@ const nicknameInput = ref("")
 const isSubmitting = ref(false)
 const isRecorded = ref(false)
 const savedRecords = ref<any[]>([])
+const statusNotice = ref("")
 
-/** 오늘 자 퍼즐 여부 (오늘 일자 퍼즐일 경우에만 리더보드 기록 가능) */
+function showNotice(msg: string) {
+  statusNotice.value = msg
+  setTimeout(() => {
+    if (statusNotice.value === msg) statusNotice.value = ""
+  }, 3000)
+}
+
 const isTodayPuzzle = computed<boolean>(() => {
   return state.puzzle_number === todayPuzzleNumber()
 })
 
-/** 총 시도 횟수 (통계 데이터 기준, 데이터 부재 시 리스트 길이 또는 기본값 1 반환) */
 const guessCount = computed<number>(() => {
   return state.statistics?.last_guess_count || state.guess_data_list?.length || 1
 })
 
-/**
- * 최고 유사 순위 산출 (정답 1위를 제외한 추측 중 최고 순위, 1회차 정답 시 1위 반환)
- */
 const bestRank = computed<number>(() => {
-  // 1. 저장된 통계 데이터 내 최고 순위가 존재하는 경우 우선 반환
   if (state.statistics?.last_best_guess?.rank !== undefined) {
     return state.statistics.last_best_guess.rank
   }
-  // 2. 정답(rank=1)을 제외한 일반 추측들의 순위 수치 목록 추출
   const nonCorrectRanks = (state.guess_data_list || [])
     .filter((g) => g.rank > 1)
     .map((g) => g.rank)
 
-  // 3. 일반 추측이 있는 경우 최댓값(최고 순위) 산출, 1회차 정답 시 기본값 1 반환
   return nonCorrectRanks.length > 0 ? Math.min(...nonCorrectRanks) : 1
 })
 
-/** 최저 유사 순위 산출 (추측 목록 중 가장 낮은 순위 수치) */
 const worstRank = computed<number>(() => {
   const ranks = (state.guess_data_list || []).map((g) => g.rank)
   return ranks.length > 0 ? Math.max(...ranks) : 1
@@ -235,10 +229,10 @@ async function submitRecord() {
       }
     }
 
-    alert(fluent.format("share-record-success-alert"))
+    showNotice(fluent.format("share-record-success-alert"))
     await loadRecords()
   } catch (err) {
-    alert(fluent.format("share-record-error-alert"))
+    showNotice(fluent.format("share-record-error-alert"))
   } finally {
     isSubmitting.value = false
   }
@@ -270,7 +264,7 @@ function copyToClipboard() {
     navigator.clipboard
       .writeText(textToCopy)
       .then(() => {
-        alert(fluent.format("share-clipboard-text-alert"))
+        showNotice(fluent.format("share-clipboard-text-alert"))
       })
       .catch(() => {
         fallbackCopyTextToClipboard(textToCopy)
@@ -293,13 +287,9 @@ function fallbackCopyTextToClipboard(text: string) {
   try {
     const successful = document.execCommand("copy")
     if (successful) {
-      alert(fluent.format("share-clipboard-text-alert"))
-    } else {
-      prompt("결과를 복사해 공유해보세요:", text)
+      showNotice(fluent.format("share-clipboard-text-alert"))
     }
-  } catch (err) {
-    prompt("결과를 복사해 공유해보세요:", text)
-  }
+  } catch (err) {}
   document.body.removeChild(textArea)
 }
 

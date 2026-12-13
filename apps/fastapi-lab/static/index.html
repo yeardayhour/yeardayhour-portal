@@ -1,74 +1,115 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <base href="./">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>실시간 플레이그라운드 보드</title>
-    <link rel="stylesheet" href="static/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <meta charset="UTF-8">
+  <base href="./">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FastAPI Lab · yeardayhour</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function() {
+      try {
+        var saved = localStorage.getItem('portal-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
-    <div id="ui-layer">
-        <header class="glass-panel">
-            <h1>🎨 Playground Board</h1>
-            <div class="status-indicator">
-                <span id="connection-status" class="status-dot"></span>
-                <span id="user-count">0명 접속중</span>
-            </div>
-        </header>
-        
-        <div class="toolbar glass-panel">
-            <div class="tool-group">
-                <button id="btn-pan" class="tool-btn" title="화면 이동">🖐️</button>
-                <button id="btn-draw" class="tool-btn active" title="그리기">✏️</button>
-                <button id="btn-text" class="tool-btn" title="텍스트 입력">🔤</button>
-                <button id="btn-undo" class="tool-btn" title="실행 취소">↩️</button>
-                <button id="btn-eraser" class="tool-btn" title="지우개">🧹</button>
-            </div>
-            
-            <div class="divider"></div>
-            
-            <div class="tool-group color-picker">
-                <input type="color" id="color-input" value="#ffffff">
-            </div>
-            
-            <div class="tool-group size-picker">
-                <label for="size-input">굵기</label>
-                <input type="range" id="size-input" min="1" max="20" value="3">
-            </div>
-            
-            <div class="divider"></div>
-            
-            <div class="tool-group">
-                <select id="bg-select" class="theme-select" title="배경 모드 선택">
-                    <option value="dark">🌑 다크</option>
-                    <option value="light">☀️ 화이트보드</option>
-                    <option value="grid">📐 모눈종이</option>
-                    <option value="board">🟩 초록 칠판</option>
-                </select>
-            </div>
+  <div id="ui-layer">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="/" class="brand-wordmark">← yeardayhour</a>
+        <span class="board-title">FastAPI Lab</span>
+      </div>
 
-            <div class="divider"></div>
+      <div class="status-indicator">
+        <span id="connection-status" class="status-dot"></span>
+        <span id="user-count">0명 접속중</span>
+      </div>
 
-            <div class="tool-group zoom-controls">
-                <button id="btn-zoom-out" class="tool-btn" title="축소 (Zoom Out)">➖</button>
-                <button id="btn-zoom-in" class="tool-btn" title="확대 (Zoom In)">➕</button>
-            </div>
+      <button id="theme-toggle-btn" type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="라이트/다크 테마 전환">
+        <span class="theme-switch-track">
+          <span class="theme-switch-thumb"></span>
+        </span>
+        <span id="theme-label" class="theme-switch-label">라이트</span>
+      </button>
+    </header>
 
-            <div class="divider"></div>
-            
-            <button id="btn-clear" class="tool-btn danger" title="모두 지우기">🗑️ 전체 지우기</button>
-        </div>
-        
-        <div id="text-input-container" class="hidden">
-            <input type="text" id="text-input" placeholder="여기에 텍스트를 입력하고 Enter..." autocomplete="off">
-            <button id="btn-submit-text">입력</button>
-        </div>
+    <div class="toolbar">
+      <div class="tool-group">
+        <button id="btn-pan" type="button" class="tool-btn" title="화면 이동">이동</button>
+        <button id="btn-draw" type="button" class="tool-btn active" title="그리기">펜</button>
+        <button id="btn-text" type="button" class="tool-btn" title="텍스트 입력">텍스트</button>
+        <button id="btn-undo" type="button" class="tool-btn" title="실행 취소">되돌리기</button>
+        <button id="btn-eraser" type="button" class="tool-btn" title="지우개">지우개</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="tool-group color-picker">
+        <input type="color" id="color-input" value="#ffffff" aria-label="펜 색상">
+      </div>
+
+      <div class="tool-group size-picker">
+        <label for="size-input">굵기</label>
+        <input type="range" id="size-input" min="1" max="20" value="3">
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="tool-group">
+        <select id="bg-select" class="theme-select" title="배경 모드 선택" aria-label="캔버스 배경 선택">
+          <option value="dark">다크</option>
+          <option value="light">화이트보드</option>
+          <option value="grid">모눈종이</option>
+          <option value="board">초록 칠판</option>
+        </select>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="tool-group zoom-controls">
+        <button id="btn-zoom-out" type="button" class="tool-btn" title="축소">-</button>
+        <button id="btn-zoom-in" type="button" class="tool-btn" title="확대">+</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <button id="btn-clear" type="button" class="tool-btn danger" title="모두 지우기">전체 지우기</button>
     </div>
-    
-    <canvas id="board-canvas"></canvas>
 
-    <script src="static/app.js"></script>
+    <div id="text-input-container" class="hidden">
+      <input type="text" id="text-input" placeholder="여기에 텍스트를 입력하고 Enter..." autocomplete="off">
+      <button id="btn-submit-text" type="button">입력</button>
+    </div>
+  </div>
+
+  <canvas id="board-canvas"></canvas>
+
+  <script>
+    (function() {
+      var btn = document.getElementById('theme-toggle-btn');
+      var label = document.getElementById('theme-label');
+      function sync(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        if (btn) btn.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
+        if (label) label.textContent = theme === 'dark' ? '다크' : '라이트';
+      }
+      sync(document.documentElement.getAttribute('data-theme') || 'light');
+      if (btn) {
+        btn.addEventListener('click', function() {
+          var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          sync(next);
+          try { localStorage.setItem('portal-theme', next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+  <script src="static/app.js"></script>
 </body>
 </html>

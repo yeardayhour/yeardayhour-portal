@@ -1,5 +1,5 @@
 <template>
-  <div class="dark:bg-slate-900">
+  <div class="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
     <NuxtLayout name="default">
       <NuxtPage />
     </NuxtLayout>
@@ -10,6 +10,7 @@
 import { trackRouter, useState } from "vue-gtag-next"
 
 const config = useRuntimeConfig()
+const colorMode = useColorMode()
 api_server_base.value = config.apiServerBase
 api_client_base.value = config.public.apiClientBase
 sprite_base.value = config.public.spriteBase
@@ -46,7 +47,18 @@ if (loaded_puzzle_number === state.puzzle_number) {
   }
 }
 
+onMounted(() => {
+  try {
+    const savedTheme = localStorage.getItem("portal-theme")
+    if (savedTheme === "dark" || savedTheme === "light") {
+      colorMode.preference = savedTheme
+      document.documentElement.setAttribute("data-theme", savedTheme)
+    }
+  } catch (e) {}
+})
+
 const title = fluent.format("pokemantle")
+const baseURL = useRuntimeConfig().app.baseURL || "/"
 useHead({
   title: title,
   meta: [
@@ -55,15 +67,21 @@ useHead({
     { name: "og:description", content: fluent.format("og-description") },
   ],
   link: [
+    { rel: "preconnect", href: "https://fonts.googleapis.com" },
+    { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" },
+    {
+      rel: "stylesheet",
+      href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
+    },
     {
       rel: "icon",
       type: "image/svg+xml",
-      href: "/favicon.svg",
+      href: `${baseURL}favicon.svg`,
     },
     {
       rel: "icon",
       type: "image/png",
-      href: "/favicon.png",
+      href: `${baseURL}favicon.png`,
     },
   ],
 })

@@ -113,6 +113,42 @@ app.delete('/api/guestbook/:id', (req, res) => {
   res.json({ success: true, entries: safeEntries });
 });
 
+// Live Presence API (/api/presence)
+const PRESENCE_TTL_MS = 45_000;
+const activeSessions = new Map();
+
+function prunePresence(now = Date.now()) {
+  for (const [sid, ts] of activeSessions.entries()) {
+    if (now - ts > PRESENCE_TTL_MS) {
+      activeSessions.delete(sid);
+    }
+  }
+}
+
+app.get('/api/presence', (_req, res) => {
+  prunePresence();
+  res.json({ activeCount: activeSessions.size });
+});
+
+app.post('/api/presence', (req, res) => {
+  const { sessionId } = req.body || {};
+  const now = Date.now();
+  prunePresence(now);
+  if (typeof sessionId === 'string' && sessionId.trim().length > 0 && sessionId.length <= 64 && activeSessions.size < 10000) {
+    activeSessions.set(sessionId.trim(), now);
+  }
+  res.json({ activeCount: activeSessions.size });
+});
+
+app.post('/api/presence/leave', (req, res) => {
+  const sessionId = req.body?.sessionId;
+  if (typeof sessionId === 'string') {
+    activeSessions.delete(sessionId.trim());
+  }
+  prunePresence();
+  res.json({ activeCount: activeSessions.size });
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[Portal Hub] Guestbook Backend API running on port ${PORT} (KST Timezone Configured)`);
 });

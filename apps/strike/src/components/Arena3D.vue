@@ -1,28 +1,23 @@
 <template>
   <div class="arena-3d-wrapper w-full max-w-xl aspect-square relative flex items-center justify-center p-4">
-    <!-- Outer Octagonal / Circular Rim -->
-    <div 
-      class="arena-bowl relative w-full h-full rounded-full bg-gradient-to-b from-slate-800 via-slate-900 to-black border-[12px] border-slate-700 shadow-[inset_0_0_80px_rgba(0,0,0,0.85),0_20px_50px_rgba(0,0,0,0.6)] flex items-center justify-center overflow-hidden transition-transform duration-200"
+    <div
+      class="arena-bowl relative w-full h-full rounded-full bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-[10px] border-[var(--border-strong)] shadow-[inset_0_0_64px_rgba(0,0,0,0.75),0_14px_34px_rgba(15,23,42,0.2)] flex items-center justify-center overflow-hidden transition-transform duration-200"
       :class="{ 'arena-impact-shake': isShaking }"
     >
-      <!-- Arena Floor Felt Texture Overlay -->
-      <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(30,41,59,0.5)_0%,rgba(15,23,42,0.9)_100%)] pointer-events-none"></div>
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(30,41,59,0.5)_0%,rgba(11,13,18,0.92)_100%)] pointer-events-none"></div>
 
-      <!-- Center Logo / All In Glow Badge -->
-      <div v-if="dice.length === 0" class="absolute z-0 text-center select-none animate-pulse">
-        <div class="text-amber-400 font-extrabold text-2xl tracking-widest opacity-80 uppercase mb-1">ARENA IS EMPTY</div>
-        <div class="text-red-500 font-black text-5xl tracking-tighter drop-shadow-[0_0_20px_rgba(239,68,68,0.8)]">ALL IN STRIKE!</div>
-        <p class="text-slate-400 text-sm mt-2 font-semibold">모든 주사위를 투기장으로 던져야 합니다!</p>
+      <div v-if="dice.length === 0" class="absolute z-0 text-center select-none px-4">
+        <div class="font-mono-num text-slate-400 font-semibold text-xs tracking-widest uppercase mb-1">ARENA EMPTY</div>
+        <div class="font-display text-rose-400 font-bold text-3xl sm:text-4xl tracking-tight">ALL IN STRIKE</div>
+        <p class="text-slate-300 text-xs sm:text-sm mt-2">모든 주사위를 투기장으로 던져야 합니다</p>
       </div>
 
-      <!-- Floating Text Effect on Match / Score -->
       <Transition name="float-score">
-        <div v-if="floatingMsg" class="absolute top-1/4 z-30 pointer-events-none font-black text-3xl sm:text-4xl text-amber-300 drop-shadow-[0_0_15px_rgba(245,158,11,0.9)] animate-bounce">
+        <div v-if="floatingMsg" class="font-display absolute top-1/4 z-30 pointer-events-none font-bold text-2xl sm:text-3xl text-amber-300">
           {{ floatingMsg }}
         </div>
       </Transition>
 
-      <!-- Dice Grid in Arena Bowl -->
       <div class="arena-dice-container relative z-10 flex flex-wrap items-center justify-center gap-6 sm:gap-8 max-w-[80%] max-h-[80%] p-4">
         <TransitionGroup name="die-bounce">
           <Die3D
@@ -61,7 +56,6 @@ const props = withDefaults(defineProps<{
 
 const isShaking = ref(false)
 
-// Trigger screen shake when new die hits the arena
 watch(() => props.dice.length, (newCount, oldCount) => {
   if (newCount > oldCount) {
     isShaking.value = true
@@ -71,10 +65,8 @@ watch(() => props.dice.length, (newCount, oldCount) => {
   }
 })
 
-// Generate random subtle tilt offsets for natural dice arrangement inside bowl
 const diceWithOffset = computed(() => {
   return props.dice.map((face, i) => {
-    // Deterministic random offset based on index and face
     const seedX = (i * 37 + 13) % 40 - 20
     const seedY = (i * 29 + 17) % 40 - 20
     return {
@@ -101,32 +93,31 @@ const diceWithOffset = computed(() => {
   40%, 60% { transform: translate3d(6px, 0, 0) rotate(2deg); }
 }
 
-/* Transition Animations */
 .die-bounce-enter-active {
-  transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: all 0.55s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 .die-bounce-leave-active {
-  transition: all 0.4s cubic-bezier(0.6, -0.28, 0.735, 0.045);
+  transition: all 0.35s cubic-bezier(0.6, -0.28, 0.735, 0.045);
 }
 .die-bounce-enter-from {
   opacity: 0;
-  transform: translateY(-120px) scale(1.6) rotate(360deg);
+  transform: translateY(-100px) scale(1.4) rotate(270deg);
 }
 .die-bounce-leave-to {
   opacity: 0;
-  transform: scale(0.2) translateY(50px);
+  transform: scale(0.25) translateY(40px);
 }
 
 .float-score-enter-active,
 .float-score-leave-active {
-  transition: all 0.4s ease;
+  transition: all 0.35s ease;
 }
 .float-score-enter-from {
   opacity: 0;
-  transform: translateY(20px) scale(0.8);
+  transform: translateY(16px) scale(0.85);
 }
 .float-score-leave-to {
   opacity: 0;
-  transform: translateY(-30px) scale(1.2);
+  transform: translateY(-24px) scale(1.1);
 }
 </style>

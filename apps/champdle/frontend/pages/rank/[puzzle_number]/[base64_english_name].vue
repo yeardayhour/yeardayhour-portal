@@ -7,10 +7,10 @@
     />
     <div
       v-if="error_message"
-      class="p-4 text-red-700 border-l-4 border-red-700 bg-red-50"
+      class="mt-4 p-4 rounded-xl border border-[#FF3B30]/35 bg-[#FF3B30]/10 text-[#FF3B30] text-sm font-medium"
       role="alert"
     >
-      <h3 class="text-sm font-medium">{{ $t(error_message) }}</h3>
+      <h3>{{ $t(error_message) }}</h3>
     </div>
     <ClientOnly>
       <GuessResult

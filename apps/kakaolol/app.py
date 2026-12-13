@@ -175,7 +175,7 @@ async def kakao_login_redirect(request: Request):
     """카카오 로그인 인증 URL로 리다이렉트"""
     # 현재 요청 도메인 감지 (localhost 또는 yeardayhour.duckdns.org)
     host = request.headers.get("host", "localhost:8007")
-    if "duckdns.org" in host or "129.225.197.60" in host:
+    if "duckdns.org" in host:
         redirect_uri = "http://yeardayhour.duckdns.org/kakaolol/oauth"
     else:
         redirect_uri = f"http://{host}/oauth"
@@ -200,7 +200,7 @@ async def kakao_oauth_callback(code: str = None, error: str = None, error_descri
         raise HTTPException(status_code=400, detail="인가 코드가 없습니다.")
 
     host = request.headers.get("host", "localhost:8007")
-    if "duckdns.org" in host or "129.225.197.60" in host:
+    if "duckdns.org" in host:
         redirect_uri = "http://yeardayhour.duckdns.org/kakaolol/oauth"
     else:
         redirect_uri = f"http://{host}/oauth"

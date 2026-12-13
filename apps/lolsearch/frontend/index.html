@@ -1,148 +1,186 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LoLSearch - 전적검색</title>
-    <link rel="stylesheet" href="/lolsearch/styles.css?v=2.5">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LoLSearch · yeardayhour</title>
+  <meta name="description" content="리그오브레전드 소환사 전적 검색 및 최근 매치 분석">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function() {
+      try {
+        var saved = localStorage.getItem('portal-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/lolsearch/styles.css?v=3.0">
 </head>
 <body>
-    <div class="background-effects">
-        <div class="glow-orb orb-1"></div>
-        <div class="glow-orb orb-2"></div>
+  <!-- Unified 3-Zone Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand-wordmark">← yeardayhour</a>
+      <nav class="topbar-nav" aria-label="LoLSearch 섹션">
+        <a href="/lolsearch/" class="nav-link">전적검색</a>
+        <a href="#resultContainer" class="nav-link">소환사 정보</a>
+      </nav>
+      <div class="topbar-actions">
+        <button id="theme-toggle-btn" type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="라이트/다크 테마 전환">
+          <span class="theme-switch-track">
+            <span class="theme-switch-thumb">
+              <svg class="icon-sun" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+              <svg class="icon-moon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </span>
+          </span>
+          <span id="theme-label" class="theme-switch-label">라이트</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-block">
+      <h1 class="logo">LoLSearch</h1>
+      <p class="subtitle">소환사명 또는 Riot ID(소환사명#태그)로 티어, 모스트 챔피언, 최근 매치를 바로 확인하세요.</p>
+    </section>
+
+    <!-- Switch Console Search Bar -->
+    <div class="switch-console-frame search-frame">
+      <div class="joycon-rail joycon-left" aria-hidden="true"></div>
+      <div class="search-box glass-panel">
+        <input type="text" id="searchInput" placeholder="소환사명#태그 또는 소환사명 (예: Hide on bush)" autocomplete="off" />
+        <button id="searchBtn" type="button" title="검색" aria-label="소환사 검색">
+          <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="joycon-rail joycon-right" aria-hidden="true"></div>
     </div>
 
-    <div class="container">
-        <header style="margin-bottom: 24px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 900px; margin: 0 auto;">
-                <div>
-                    <h1 class="logo">LoL<span>Search</span></h1>
-                    <p class="subtitle">리그오브레전드 프리미엄 실시간 전적검색</p>
-                </div>
-                <a href="/" style="padding: 6px 14px; background: rgba(255,255,255,0.08); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; color: #e2e8f0; text-decoration: none; font-size: 12px; font-family: monospace; font-weight: 700; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" title="http://yeardayhour.duckdns.org/ 로 이동">
-                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #34d399; display: inline-block;"></span>
-                    yeardayhour.duckdns.org
-                </a>
-            </div>
-        </header>
-
-        <main>
-            <!-- Search Input Box -->
-            <div class="search-box glass-panel">
-                <input type="text" id="searchInput" placeholder="소환사명#태그 또는 소환사명 (예: Hide on bush)" autocomplete="off" />
-                <button id="searchBtn" title="검색">
-                    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                </button>
-            </div>
-            
-            <!-- Loading Indicator -->
-            <div id="loading" class="hidden">
-                <div class="spinner"></div>
-                <p class="loading-text">소환사 및 탐색 데이터를 불러오는 중입니다...</p>
-            </div>
-
-            <!-- Error Notification Box -->
-            <div id="errorBox" class="error-box hidden glass-panel">
-                <p id="errorMsg"></p>
-            </div>
-
-            <!-- OP.GG Style Search Results Page (e.g. /lolsearch/search/kr/hideonbush) -->
-            <div id="candidateContainer" class="candidate-container hidden">
-                <div class="search-result-title-box">
-                    <h2 class="search-result-main-title">
-                        Korea 지역 내 “<span id="searchKeywordText"></span>” 소환사에 대한 검색 결과 입니다.
-                    </h2>
-                    <p class="search-result-sub-text">
-                        총 <span id="candidateCountText">0</span>개의 검색 결과가 있습니다.
-                    </p>
-                </div>
-                
-                <div class="candidate-panel glass-panel">
-                    <div class="region-filter-bar">
-                        <span class="region-badge">🇰🇷 Korea</span>
-                    </div>
-                    <div id="candidateList" class="candidate-table-list">
-                        <!-- Rendered dynamically via script.js -->
-                    </div>
-                </div>
-            </div>
-
-            <!-- Main Result Container -->
-            <div id="resultContainer" class="hidden">
-                <!-- Summoner Profile Header Section -->
-                <div class="profile-section glass-panel">
-                    <div class="profile-icon-wrapper">
-                        <img id="summonerIcon" src="" alt="Profile Icon">
-                        <span id="summonerLevel" class="level-badge"></span>
-                    </div>
-                    <div class="profile-info">
-                        <h2 id="summonerName"></h2>
-                        <div class="rank-info">
-                            <img id="tierIcon" src="" alt="Tier Icon" class="tier-icon">
-                            <div class="rank-details">
-                                <p id="rankTier" class="tier-text">Unranked</p>
-                                <p id="rankLp" class="lp-text"></p>
-                                <p id="rankWinrate" class="winrate-text"></p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Most Champions Stats Summary Table Section -->
-                <div class="champion-stats-section glass-panel">
-                    <div class="stats-header-row">
-                        <h3>📊 모스트 챔피언 전적 통계</h3>
-                        <div class="queue-filter-tabs">
-                            <button class="filter-tab active" data-queue="all">전체</button>
-                            <button class="filter-tab" data-queue="solo">솔로랭크</button>
-                            <button class="filter-tab" data-queue="flex">자유랭크</button>
-                        </div>
-                    </div>
-                    <div class="stats-table-wrapper">
-                        <table class="champ-stats-table">
-                            <thead>
-                                <tr>
-                                    <th>챔피언</th>
-                                    <th>게임 수</th>
-                                    <th>승률</th>
-                                    <th>KDA</th>
-                                    <th>K</th>
-                                    <th>D</th>
-                                    <th>A</th>
-                                    <th>평균 CS</th>
-                                    <th>골드</th>
-                                    <th>트리플</th>
-                                    <th>쿼드라</th>
-                                    <th>펜타</th>
-                                    <th>승</th>
-                                    <th>패</th>
-                                </tr>
-                            </thead>
-                            <tbody id="champStatsBody">
-                                <!-- Rendered dynamically via script.js -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Match History Section -->
-                <div class="match-history-section">
-                    <div class="match-section-header">
-                        <h3>최근 매치 (최근 5게임 분석)</h3>
-                        <span class="detail-tip">💡 매치를 클릭하면 상세 딜량·스펠·10인 리더보드가 열립니다</span>
-                    </div>
-                    <div id="matchList" class="match-list">
-                        <!-- Rendered dynamically via script.js -->
-                    </div>
-                </div>
-            </div>
-        </main>
+    <!-- Loading Indicator -->
+    <div id="loading" class="hidden">
+      <div class="spinner"></div>
+      <p class="loading-text">소환사 및 매치 데이터를 불러오는 중입니다...</p>
     </div>
 
-    <script src="/lolsearch/script.js?v=2.5"></script>
+    <!-- Error Notification Box -->
+    <div id="errorBox" class="error-box hidden glass-panel">
+      <p id="errorMsg"></p>
+    </div>
+
+    <!-- Candidate Search Results -->
+    <div id="candidateContainer" class="candidate-container hidden">
+      <div class="search-result-title-box">
+        <h2 class="search-result-main-title">
+          KR 지역 “<span id="searchKeywordText"></span>” 검색 결과
+        </h2>
+        <p class="search-result-sub-text">
+          총 <span id="candidateCountText">0</span>개의 후보가 검색되었습니다.
+        </p>
+      </div>
+
+      <div class="candidate-panel glass-panel">
+        <div class="region-filter-bar">
+          <span class="region-badge">KR · Korea</span>
+        </div>
+        <div id="candidateList" class="candidate-table-list"></div>
+      </div>
+    </div>
+
+    <!-- Main Result Container -->
+    <div id="resultContainer" class="hidden">
+      <div class="profile-section glass-panel">
+        <div class="profile-icon-wrapper">
+          <img id="summonerIcon" src="" alt="Profile Icon">
+          <span id="summonerLevel" class="level-badge"></span>
+        </div>
+        <div class="profile-info">
+          <h2 id="summonerName"></h2>
+          <div class="rank-info">
+            <img id="tierIcon" src="" alt="Tier Icon" class="tier-icon">
+            <div class="rank-details">
+              <p id="rankTier" class="tier-text">Unranked</p>
+              <p id="rankLp" class="lp-text"></p>
+              <p id="rankWinrate" class="winrate-text"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="champion-stats-section glass-panel">
+        <div class="stats-header-row">
+          <h3>모스트 챔피언 전적 통계</h3>
+          <div class="queue-filter-tabs">
+            <button type="button" class="filter-tab active" data-queue="all">전체</button>
+            <button type="button" class="filter-tab" data-queue="solo">솔로랭크</button>
+            <button type="button" class="filter-tab" data-queue="flex">자유랭크</button>
+          </div>
+        </div>
+        <div class="stats-table-wrapper">
+          <table class="champ-stats-table">
+            <thead>
+              <tr>
+                <th>챔피언</th>
+                <th>게임 수</th>
+                <th>승률</th>
+                <th>KDA</th>
+                <th>K</th>
+                <th>D</th>
+                <th>A</th>
+                <th>평균 CS</th>
+                <th>골드</th>
+                <th>트리플</th>
+                <th>쿼드라</th>
+                <th>펜타</th>
+                <th>승</th>
+                <th>패</th>
+              </tr>
+            </thead>
+            <tbody id="champStatsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="match-history-section">
+        <div class="match-section-header">
+          <h3>최근 매치 (최근 5게임 분석)</h3>
+          <span class="detail-tip">매치를 클릭하면 상세 딜량·스펠·10인 기록이 열립니다</span>
+        </div>
+        <div id="matchList" class="match-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function() {
+      var btn = document.getElementById('theme-toggle-btn');
+      var label = document.getElementById('theme-label');
+      function sync(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        if (btn) btn.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
+        if (label) label.textContent = theme === 'dark' ? '다크' : '라이트';
+      }
+      sync(document.documentElement.getAttribute('data-theme') || 'light');
+      if (btn) {
+        btn.addEventListener('click', function() {
+          var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          sync(next);
+          try { localStorage.setItem('portal-theme', next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+  <script src="/lolsearch/script.js?v=2.5"></script>
 </body>
 </html>

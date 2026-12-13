@@ -24,11 +24,10 @@
 
 ## 🚀 배포 정보
 
-- **OCI Server IP**: `129.225.197.60`
-- **Port**: `8010` (기존 8000~8009 다음 포트)
-- **Nginx Reverse Proxy**: `http://129.225.197.60/couple/` (Portal-Hub Nginx 연동)
+- **외부 접속 경로**: `https://yeardayhour.duckdns.org/couple/` (`portal-hub` Nginx HTTPS 리버스 프록시 연동)
+- **내부 컨테이너 포트**: `80` (Docker `portal_net` 네트워크 내부 통신 전용, 호스트 포트 미개방)
 - **접근 방식**: Portal-Hub 대문에는 노출되지 않는 **Hidden(비공개)** 서브패스
-- **데이터베이스**: SQLite (`/app/data/couple.db` - 도커 볼륨 영속화)
+- **데이터베이스**: SQLite (`/app/data/couple.db` - Docker 볼륨 영속화)
 
 ---
 
@@ -40,10 +39,7 @@ pip install -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port 8010
 ```
 
-### OCI 서버 도커 재시작
+### OCI 모노레포 도커 재시작 (루트 디렉터리 기준)
 ```bash
-ssh -i "C:\Users\fjfjo\.ssh\ssh-key-2026-07-23 (6).key" ubuntu@129.225.197.60
-cd ~/couple-app
-docker-compose down
-docker-compose up -d --build
+docker compose build couple && docker compose up -d couple
 ```

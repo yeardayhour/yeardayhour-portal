@@ -4,9 +4,10 @@
     :class="mainClass"
     @click="is_show_pokemon_info = !is_show_pokemon_info"
   >
-    <td class="p-2" v-if="is_show_index">{{ guess_data.index + 1 }}</td>
-    <td class="p-2 pr-0 w-12">
+    <td class="p-3 font-mono-num text-xs text-[var(--text-muted)]" v-if="is_show_index">{{ guess_data.index + 1 }}</td>
+    <td class="p-3 pr-0 w-12">
       <img
+        class="w-9 h-9 rounded-lg object-contain"
         :alt="state.translatePokemonName(guess_data.name, false)"
         v-lazy="{
           src: pokemonImageUrl,
@@ -14,19 +15,19 @@
         }"
       />
     </td>
-    <td class="p-2">
+    <td class="p-3 font-semibold text-[var(--text-primary)]">
       {{ state.translatePokemonName(guess_data.name, false) }}
     </td>
     <td
-      class="p-2"
+      class="p-3 font-mono-num text-xs font-semibold"
       :style="{
         color: similarityColor(guess_data.rank),
       }"
     >
-      {{ (guess_data.similarity * 100).toFixed(2) }}
+      {{ (guess_data.similarity * 100).toFixed(2) }}%
     </td>
     <td
-      class="p-2"
+      class="p-3 font-mono-num text-xs font-semibold"
       :style="{
         background:
           'linear-gradient(to left, transparent ' +
@@ -42,7 +43,7 @@
     </td>
   </tr>
   <tr v-if="is_show_pokemon_info">
-    <td class="p-2" :colspan="is_show_index ? 5 : 4">
+    <td class="p-3 bg-[var(--bg-elevated)]" :colspan="is_show_index ? 5 : 4">
       <PokemonInfo :pokemon="pokemon"></PokemonInfo>
     </td>
   </tr>
@@ -61,7 +62,7 @@ const props = defineProps<{
 const is_show_pokemon_info = ref(false)
 
 const mainClass = computed(() => {
-  const klass = "cursor-pointer"
+  const klass = "cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
   const attrs = useAttrs()
   return attrs.class ? `${attrs.class} ${klass}` : klass
 })
@@ -90,7 +91,7 @@ const pokemonImageUrl = computed(() => {
 const pokemonCount = computed(() => state.api_data.pokemons.length)
 
 function similarityColor(rank: number): string {
-  const relative_rank = 1 - Math.pow(1 - rank / pokemonCount.value, 5) // easeOutQuint
+  const relative_rank = 1 - Math.pow(1 - rank / pokemonCount.value, 5)
   if (colorMode.value === "dark") {
     return `rgb(203, ${213 * relative_rank}, ${225 * relative_rank})`
   }

@@ -1,234 +1,231 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>YouTube Synk · 함께 보는 유튜브 파티</title>
+  <title>YouTube Synk · yeardayhour</title>
   <meta name="description" content="친구들과 실시간으로 유튜브 영상을 싱크 맞춰 함께 시청하고, 라이브 채팅과 이모지 리액션을 즐겨보세요.">
-  
-  <!-- Favicon -->
+
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍿</text></svg>">
-  
-  <!-- Fonts & Icons -->
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Pretendard:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
-  
-  <!-- Styles -->
-  <link rel="stylesheet" href="static/style.css?v=6.0">
+  <script>
+    (function() {
+      try {
+        var saved = localStorage.getItem('portal-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="stylesheet" href="static/style.css?v=7.0">
 </head>
 <body>
-  <!-- Ambient Video Glow Layer -->
-  <div class="ambient-glow" id="ambient-glow"></div>
-  <div class="stars-bg"></div>
+  <div class="ambient-glow" id="ambient-glow" aria-hidden="true"></div>
 
-  <!-- Main App Shell -->
   <div class="app-layout" id="app-layout">
-    
-    <!-- Top Navigation Bar -->
+    <!-- Unified 3-Zone Top Bar -->
     <header class="top-nav">
-      <div class="nav-left">
-        <a href="/" class="brand-link" title="메인 포털로 돌아가기">
-          <div class="brand-logo">
-            <i class="ph-fill ph-youtube-logo"></i>
-          </div>
-          <div class="brand-info">
-            <span class="brand-title">YouTube <span class="text-gradient">Synk</span></span>
-            <span class="brand-badge">Watch Party</span>
-          </div>
-        </a>
-      </div>
+      <div class="top-nav-inner">
+        <div class="nav-left">
+          <a href="/" class="brand-wordmark">← yeardayhour</a>
+          <span class="nav-divider" aria-hidden="true">·</span>
+          <a href="/youtubesynk/" class="service-wordmark">YouTube Synk</a>
+        </div>
 
-      <div class="nav-center">
-        <!-- Room Status Badge & Info -->
-        <div class="room-pill" id="room-pill" style="display: none;">
-          <div class="live-dot pulse"></div>
-          <span class="room-title-text" id="header-room-name">Watch Party</span>
-          <span class="room-id-tag font-mono" id="header-room-id">#ROOM</span>
-          <button class="icon-btn-sm" id="btn-copy-invite" title="초대 링크 복사">
-            <i class="ph ph-share-network"></i>
+        <div class="nav-center">
+          <div class="room-pill" id="room-pill" style="display: none;">
+            <span class="room-title-text" id="header-room-name">Watch Party</span>
+            <span class="room-id-tag font-mono" id="header-room-id">#ROOM</span>
+            <button type="button" class="icon-btn-sm" id="btn-copy-invite" title="초대 링크 복사" aria-label="초대 링크 복사">
+              <i class="ph ph-share-network"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="nav-right">
+          <div class="user-profile-badge" id="user-profile-badge">
+            <div class="user-avatar" id="my-avatar" style="background-color: #ff3b30;">나</div>
+            <span class="user-nickname" id="my-nickname">Guest</span>
+          </div>
+
+          <button type="button" class="nav-action-btn" id="btn-switch-room" title="방 나가기 / 목록">
+            <i class="ph ph-door-open"></i>
+            <span class="btn-label">방 변경</span>
+          </button>
+
+          <button id="theme-toggle-btn" type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="라이트/다크 테마 전환">
+            <span class="theme-switch-track">
+              <span class="theme-switch-thumb">
+                <svg class="icon-sun" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                </svg>
+                <svg class="icon-moon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+              </span>
+            </span>
+            <span id="theme-label" class="theme-switch-label">라이트</span>
           </button>
         </div>
-      </div>
-
-      <div class="nav-right">
-        <!-- Quick Action Buttons -->
-        <div class="user-profile-badge" id="user-profile-badge">
-          <div class="user-avatar" id="my-avatar" style="background-color: #f43f5e;">나</div>
-          <span class="user-nickname" id="my-nickname">Guest</span>
-        </div>
-
-        <button class="nav-action-btn" id="btn-switch-room" title="방 나가기 / 목록">
-          <i class="ph ph-door-open"></i>
-          <span class="btn-label">방 변경</span>
-        </button>
-
-        <a href="/" class="nav-action-btn portal-btn" title="포털 메인 홈으로">
-          <i class="ph ph-house"></i>
-          <span class="btn-label">포털 홈</span>
-        </a>
       </div>
     </header>
 
     <!-- Main Content Area (Party View) -->
     <main class="party-container" id="party-container" style="display: none;">
-      
-      <!-- Left Column: Video Theater & Player Controls -->
       <section class="player-column">
-        <!-- Video Player Wrapper -->
-        <div class="player-card">
-          <div class="video-container" id="video-container">
-            <div id="youtube-player"></div>
-            
-            <!-- Video Overlay for Paused / Ended / Buffering state or No Video -->
-            <div class="player-placeholder" id="player-placeholder">
-              <div class="placeholder-content">
-                <div class="placeholder-icon">
-                  <i class="ph ph-film-slate"></i>
+        <!-- Switch Console Theater Frame -->
+        <div class="switch-console-frame player-stage-card" id="player-container">
+          <div class="joycon-rail joycon-left" aria-hidden="true"></div>
+          <div class="player-card">
+            <div class="video-container" id="video-container">
+              <div id="youtube-player"></div>
+
+              <div class="player-placeholder" id="player-placeholder">
+                <div class="placeholder-content">
+                  <div class="placeholder-icon">
+                    <i class="ph ph-film-slate"></i>
+                  </div>
+                  <h3>재생 중인 영상이 없습니다</h3>
+                  <p>아래에서 유튜브 링크를 입력하거나 추천 영상을 선택해 바로 시작해보세요.</p>
+                  <button type="button" class="btn btn-rose" id="btn-open-add-dialog">
+                    <i class="ph-bold ph-plus-circle"></i> 영상 추가하기
+                  </button>
                 </div>
-                <h3>재생 중인 영상이 없습니다</h3>
-                <p>아래에서 유튜브 링크를 입력하거나 추천 영상을 선택해 바로 시작해보세요!</p>
-                <button class="btn btn-rose" id="btn-open-add-dialog">
-                  <i class="ph-bold ph-plus-circle"></i> 영상 추가하기
+              </div>
+
+              <div class="sync-drift-toast" id="sync-drift-toast" style="display: none;">
+                <i class="ph-bold ph-arrows-clockwise spin-anim"></i>
+                <span>서버와 싱크를 맞추는 중...</span>
+              </div>
+            </div>
+
+            <!-- Video Title & Meta Bar -->
+            <div class="video-meta-bar">
+              <div class="meta-left">
+                <h2 class="current-video-title" id="video-title">YouTube Synk에 오신 것을 환영합니다</h2>
+                <div class="meta-sub-row">
+                  <span class="channel-name font-mono" id="video-channel">
+                    <i class="ph ph-broadcast"></i> 대기 중
+                  </span>
+                  <span class="dot-separator">·</span>
+                  <span class="added-by-tag" id="video-added-by">
+                    <i class="ph ph-user-circle"></i> 파티 호스트
+                  </span>
+                </div>
+              </div>
+
+              <div class="meta-right">
+                <button type="button" class="btn-sync-now" id="btn-sync-now" title="타이밍이 맞지 않을 때 강제로 방장/서버 시간에 맞춥니다">
+                  <i class="ph-bold ph-lightning"></i>
+                  <span>싱크 맞추기</span>
+                </button>
+                <button type="button" class="icon-toggle-btn active" id="btn-toggle-ambient" title="앰비언트 라이트 켜기/끄기" aria-label="앰비언트 라이트 토글">
+                  <i class="ph ph-sparkle"></i>
                 </button>
               </div>
             </div>
 
-            <!-- Sync Drift Indicator Toast -->
-            <div class="sync-drift-toast" id="sync-drift-toast" style="display: none;">
-              <i class="ph-bold ph-arrows-clockwise spin-anim"></i>
-              <span>서버와 싱크를 맞추는 중...</span>
+            <!-- Custom Player Synk Control Strip -->
+            <div class="custom-control-strip">
+              <div class="control-left">
+                <button type="button" class="ctrl-btn main-play-btn" id="btn-ctrl-play" title="재생/일시정지" aria-label="재생 또는 일시정지">
+                  <i class="ph-fill ph-play" id="icon-ctrl-play"></i>
+                </button>
+                <button type="button" class="ctrl-btn" id="btn-ctrl-next" title="다음 영상 재생" aria-label="다음 영상 재생">
+                  <i class="ph-bold ph-skip-forward"></i>
+                </button>
+
+                <div class="time-display font-mono">
+                  <span id="time-current">00:00</span>
+                  <span class="time-sep">/</span>
+                  <span id="time-duration">00:00</span>
+                </div>
+              </div>
+
+              <div class="timeline-slider-container">
+                <input type="range" class="timeline-slider" id="timeline-slider" min="0" max="100" value="0" step="0.1" aria-label="재생 위치">
+                <div class="timeline-progress-fill" id="timeline-progress-fill"></div>
+              </div>
+
+              <div class="control-right">
+                <div class="control-select-group" title="화질 설정">
+                  <i class="ph-bold ph-faders"></i>
+                  <select class="custom-select font-mono" id="quality-select" title="화질 설정" aria-label="화질 설정">
+                    <option value="auto" selected>화질: 자동</option>
+                    <option value="hd1080">1080p FHD</option>
+                    <option value="hd720">720p HD</option>
+                    <option value="large">480p</option>
+                    <option value="medium">360p</option>
+                    <option value="small">240p</option>
+                    <option value="tiny">144p</option>
+                  </select>
+                </div>
+
+                <div class="control-select-group" title="재생 배속 (전원 동기화)">
+                  <i class="ph-bold ph-gauge"></i>
+                  <select class="speed-select custom-select font-mono" id="speed-select" title="재생 배속 (전원 동기화)" aria-label="재생 배속">
+                    <option value="0.25">0.25x</option>
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1.0x (표준)</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="1.75">1.75x</option>
+                    <option value="2">2.0x</option>
+                    <option value="2.5">2.5x</option>
+                    <option value="3">3.0x</option>
+                    <option value="4">4.0x (최대)</option>
+                  </select>
+                </div>
+
+                <button type="button" class="ctrl-btn btn-fullscreen" id="btn-fullscreen" title="전체화면 (F)" aria-label="전체화면">
+                  <i class="ph-bold ph-arrows-out" id="icon-fullscreen"></i>
+                </button>
+
+                <button type="button" class="host-lock-badge" id="btn-toggle-host-lock" title="방장 전용 제어 모드 (클릭하여 토글)">
+                  <i class="ph-bold ph-lock-open" id="icon-host-lock"></i>
+                  <span id="text-host-lock">자유 모드</span>
+                </button>
+              </div>
             </div>
           </div>
-
-          <!-- Video Title & Meta Bar -->
-          <div class="video-meta-bar">
-            <div class="meta-left">
-              <h2 class="current-video-title" id="video-title">YouTube Synk에 오신 것을 환영합니다</h2>
-              <div class="meta-sub-row">
-                <span class="channel-name font-mono" id="video-channel">
-                  <i class="ph ph-broadcast"></i> 대기 중
-                </span>
-                <span class="dot-separator">•</span>
-                <span class="added-by-tag" id="video-added-by">
-                  <i class="ph ph-user-circle"></i> 파티 호스트
-                </span>
-              </div>
-            </div>
-
-            <div class="meta-right">
-              <!-- Sync Now Button -->
-              <button class="btn-sync-now" id="btn-sync-now" title="타이밍이 맞지 않을 때 강제로 방장/서버 시간에 맞춥니다">
-                <i class="ph-bold ph-lightning"></i>
-                <span>싱크 맞추기</span>
-              </button>
-
-              <!-- Theater / Ambient Toggle -->
-              <button class="icon-toggle-btn active" id="btn-toggle-ambient" title="앰비언트 라이트 켜기/끄기">
-                <i class="ph ph-sparkle"></i>
-              </button>
-            </div>
-          </div>
-
-          <!-- Custom Player Synk Control Strip -->
-          <div class="custom-control-strip">
-            <div class="control-left">
-              <button class="ctrl-btn main-play-btn" id="btn-ctrl-play" title="재생/일시정지">
-                <i class="ph-fill ph-play" id="icon-ctrl-play"></i>
-              </button>
-              <button class="ctrl-btn" id="btn-ctrl-next" title="다음 영상 재생">
-                <i class="ph-bold ph-skip-forward"></i>
-              </button>
-
-              <div class="time-display font-mono">
-                <span id="time-current">00:00</span>
-                <span class="time-sep">/</span>
-                <span id="time-duration">00:00</span>
-              </div>
-            </div>
-
-            <!-- Timeline Scrubber -->
-            <div class="timeline-slider-container">
-              <input type="range" class="timeline-slider" id="timeline-slider" min="0" max="100" value="0" step="0.1">
-              <div class="timeline-progress-fill" id="timeline-progress-fill"></div>
-            </div>
-
-            <div class="control-right">
-              <!-- Video Quality Select -->
-              <div class="control-select-group" title="화질 설정">
-                <i class="ph-bold ph-faders"></i>
-                <select class="custom-select font-mono" id="quality-select" title="화질 설정">
-                  <option value="auto" selected>화질: 자동</option>
-                  <option value="hd1080">1080p FHD</option>
-                  <option value="hd720">720p HD</option>
-                  <option value="large">480p</option>
-                  <option value="medium">360p</option>
-                  <option value="small">240p</option>
-                  <option value="tiny">144p</option>
-                </select>
-              </div>
-
-              <!-- Playback Speed Select (Up to 4.0x) -->
-              <div class="control-select-group" title="재생 배속 (전원 동기화)">
-                <i class="ph-bold ph-gauge"></i>
-                <select class="speed-select custom-select font-mono" id="speed-select" title="재생 배속 (전원 동기화)">
-                  <option value="0.25">0.25x</option>
-                  <option value="0.5">0.5x</option>
-                  <option value="0.75">0.75x</option>
-                  <option value="1" selected>1.0x (표준)</option>
-                  <option value="1.25">1.25x</option>
-                  <option value="1.5">1.5x</option>
-                  <option value="1.75">1.75x</option>
-                  <option value="2">2.0x</option>
-                  <option value="2.5">2.5x</option>
-                  <option value="3">3.0x</option>
-                  <option value="4">4.0x (최대)</option>
-                </select>
-              </div>
-
-              <!-- Fullscreen Button -->
-              <button class="ctrl-btn btn-fullscreen" id="btn-fullscreen" title="전체화면 (F)">
-                <i class="ph-bold ph-arrows-out" id="icon-fullscreen"></i>
-              </button>
-
-              <!-- Host Control Lock Indicator -->
-              <button class="host-lock-badge" id="btn-toggle-host-lock" title="방장 전용 제어 모드 (클릭하여 토글)">
-                <i class="ph-bold ph-lock-open" id="icon-host-lock"></i>
-                <span id="text-host-lock">자유 모드</span>
-              </button>
-            </div>
-          </div>
+          <div class="joycon-rail joycon-right" aria-hidden="true"></div>
         </div>
 
-        <!-- Add Video Search & Input Box -->
+        <!-- Add Video Card -->
         <div class="add-video-card">
           <div class="card-section-title">
             <div class="title-with-icon">
               <i class="ph-bold ph-link-simple-horizontal"></i>
               <h3>새 유튜브 영상 추가 / 바로 재생</h3>
             </div>
-            <span class="input-hint-badge">유튜브 링크 · Shorts · Video ID 지원</span>
+            <span class="input-hint-text">YouTube 링크 · Shorts · Video ID</span>
           </div>
 
           <form class="video-input-form" id="video-input-form">
             <div class="input-glow-wrapper">
               <i class="ph ph-magnifying-glass input-leading-icon"></i>
-              <input 
-                type="text" 
-                id="input-video-url" 
-                class="video-url-input" 
-                placeholder="https://www.youtube.com/watch?v=... 또는 ID 붙여넣기" 
+              <input
+                type="text"
+                id="input-video-url"
+                class="video-url-input"
+                placeholder="https://www.youtube.com/watch?v=... 또는 ID 붙여넣기"
                 autocomplete="off"
                 required
               >
-              <button type="button" class="btn-clear-input" id="btn-clear-input" style="display: none;">
+              <button type="button" class="btn-clear-input" id="btn-clear-input" style="display: none;" aria-label="입력 지우기">
                 <i class="ph ph-x"></i>
               </button>
             </div>
 
             <div class="action-btn-group">
-              <button type="submit" class="btn btn-primary" id="btn-add-to-queue">
+              <button type="submit" class="btn btn-secondary" id="btn-add-to-queue">
                 <i class="ph-bold ph-plus"></i> 대기열에 추가
               </button>
               <button type="button" class="btn btn-rose" id="btn-play-immediately">
@@ -238,37 +235,33 @@
           </form>
         </div>
 
-        <!-- Curated Quick Picks & Recommendations -->
+        <!-- Curated Quick Picks -->
         <div class="curated-section">
           <div class="card-section-title">
             <div class="title-with-icon">
-              <i class="ph-bold ph-sparkle text-rose"></i>
-              <h3>추천 플레이리스트 & 인기 영상</h3>
+              <i class="ph-bold ph-sparkle"></i>
+              <h3>추천 플레이리스트 &amp; 인기 영상</h3>
             </div>
             <span class="curated-sub-text">클릭 한 번으로 방에 바로 불러옵니다</span>
           </div>
 
-          <div class="curated-grid" id="curated-grid">
-            <!-- Dynamic Curated Cards -->
-          </div>
+          <div class="curated-grid" id="curated-grid"></div>
         </div>
       </section>
 
       <!-- Right Column: Sidebar (Chat, Queue, Members) -->
       <aside class="sidebar-column">
-        
-        <!-- Sidebar Navigation Tabs -->
         <div class="sidebar-tabs">
-          <button class="tab-btn active" data-tab="chat" id="tab-chat-btn">
+          <button type="button" class="tab-btn active" data-tab="chat" id="tab-chat-btn">
             <i class="ph-bold ph-chat-centered-text"></i>
-            <span>라이브 채팅</span>
+            <span>채팅</span>
           </button>
-          <button class="tab-btn" data-tab="queue" id="tab-queue-btn">
+          <button type="button" class="tab-btn" data-tab="queue" id="tab-queue-btn">
             <i class="ph-bold ph-playlist"></i>
             <span>대기열</span>
             <span class="tab-count-badge font-mono" id="queue-count-badge">0</span>
           </button>
-          <button class="tab-btn" data-tab="members" id="tab-members-btn">
+          <button type="button" class="tab-btn" data-tab="members" id="tab-members-btn">
             <i class="ph-bold ph-users-three"></i>
             <span>참여자</span>
             <span class="tab-count-badge font-mono" id="members-count-badge">1</span>
@@ -277,38 +270,35 @@
 
         <!-- Tab 1: Live Chat -->
         <div class="tab-content active" id="tab-content-chat">
-          <!-- Chat Messages Container -->
           <div class="chat-messages-container" id="chat-messages-container">
             <div class="chat-welcome-notice">
               <div class="welcome-icon">🍿</div>
-              <h4>유튜브 파티룸에 오신 것을 환영합니다!</h4>
-              <p>친구들과 실시간으로 소통하고 영상에 맞는 이모지 리액션을 날려보세요.</p>
+              <h4>유튜브 파티룸에 오신 것을 환영합니다</h4>
+              <p>친구들과 실시간으로 소통하고 이모지 리액션을 보내보세요.</p>
             </div>
           </div>
 
-          <!-- Quick Floating Emoji Reactions Bar -->
           <div class="emoji-reaction-bar">
-            <button class="emoji-btn" data-emoji="❤️" title="하트">❤️</button>
-            <button class="emoji-btn" data-emoji="🔥" title="불">🔥</button>
-            <button class="emoji-btn" data-emoji="👏" title="박수">👏</button>
-            <button class="emoji-btn" data-emoji="🤣" title="웃음">🤣</button>
-            <button class="emoji-btn" data-emoji="🚀" title="로켓">🚀</button>
-            <button class="emoji-btn" data-emoji="🍿" title="팝콘">🍿</button>
-            <button class="emoji-btn" data-emoji="🎵" title="음악">🎵</button>
+            <button type="button" class="emoji-btn" data-emoji="❤️" title="하트">❤️</button>
+            <button type="button" class="emoji-btn" data-emoji="🔥" title="불">🔥</button>
+            <button type="button" class="emoji-btn" data-emoji="👏" title="박수">👏</button>
+            <button type="button" class="emoji-btn" data-emoji="🤣" title="웃음">🤣</button>
+            <button type="button" class="emoji-btn" data-emoji="🚀" title="로켓">🚀</button>
+            <button type="button" class="emoji-btn" data-emoji="🍿" title="팝콘">🍿</button>
+            <button type="button" class="emoji-btn" data-emoji="🎵" title="음악">🎵</button>
           </div>
 
-          <!-- Chat Input Form -->
           <form class="chat-input-form" id="chat-input-form">
             <div class="chat-input-wrap">
-              <input 
-                type="text" 
-                id="chat-input-text" 
-                class="chat-text-input" 
-                placeholder="메시지를 입력하세요 (Enter)" 
-                maxlength="200" 
+              <input
+                type="text"
+                id="chat-input-text"
+                class="chat-text-input"
+                placeholder="메시지를 입력하세요 (Enter)"
+                maxlength="200"
                 autocomplete="off"
               >
-              <button type="submit" class="chat-send-btn" id="btn-chat-send" title="전송">
+              <button type="submit" class="chat-send-btn" id="btn-chat-send" title="전송" aria-label="채팅 전송">
                 <i class="ph-bold ph-paper-plane-right"></i>
               </button>
             </div>
@@ -319,7 +309,7 @@
         <div class="tab-content" id="tab-content-queue">
           <div class="queue-header-bar">
             <span class="queue-summary-text" id="queue-summary-text">대기 중인 영상 0개</span>
-            <button class="btn-clear-queue" id="btn-next-in-queue" title="다음 영상 강제 재생">
+            <button type="button" class="btn-clear-queue" id="btn-next-in-queue" title="다음 영상 강제 재생">
               <i class="ph-bold ph-play-circle"></i> 다음 재생
             </button>
           </div>
@@ -328,7 +318,7 @@
             <div class="empty-queue-notice" id="empty-queue-notice">
               <i class="ph ph-queue"></i>
               <p>대기열이 비어있습니다.</p>
-              <span>좌측 상단에서 영상을 추가해보세요!</span>
+              <span>좌측 상단에서 영상을 추가해보세요.</span>
             </div>
           </div>
         </div>
@@ -337,118 +327,125 @@
         <div class="tab-content" id="tab-content-members">
           <div class="members-header-bar">
             <div class="members-status-title">
-              <i class="ph-fill ph-circle text-emerald"></i>
+              <i class="ph-fill ph-users"></i>
               <span id="members-online-title">현재 접속 중 (1명)</span>
             </div>
-            <button class="btn-invite-copy" id="btn-invite-copy-side">
+            <button type="button" class="btn-invite-copy" id="btn-invite-copy-side">
               <i class="ph ph-link"></i> 링크 복사
             </button>
           </div>
 
-          <div class="members-list-container" id="members-list-container">
-            <!-- Dynamic Member Cards -->
-          </div>
+          <div class="members-list-container" id="members-list-container"></div>
         </div>
-
       </aside>
     </main>
 
     <!-- Lobby / Welcome Screen (Before Joining Room) -->
     <div class="lobby-container" id="lobby-container">
-      <div class="lobby-card">
-        <div class="lobby-header">
-          <div class="lobby-badge">
-            <i class="ph-fill ph-sparkle"></i> 실시간 유튜브 동시 시청
+      <div class="switch-console-frame lobby-frame">
+        <div class="joycon-rail joycon-left" aria-hidden="true"></div>
+        <div class="lobby-card">
+          <div class="lobby-header">
+            <p class="lobby-kicker">실시간 동시 시청 파티 · WebSocket Sync</p>
+            <h1 class="lobby-title">YouTube Synk</h1>
+            <p class="lobby-desc">친구들과 오차 없이 유튜브를 같이 보고, 실시간 채팅과 이모지 리액션을 나눠보세요.</p>
           </div>
-          <h1 class="lobby-title">YouTube <span class="text-gradient">Synk</span></h1>
-          <p class="lobby-desc">친구들과 1ms 오차 없이 유튜브를 같이 보고, 실시간 채팅과 이모지 리액션을 나눠보세요.</p>
-        </div>
 
-        <!-- Nickname & Profile Setup -->
-        <div class="lobby-section">
-          <label class="lobby-label" for="lobby-nickname">
-            <i class="ph ph-user"></i> 내 닉네임 설정
-          </label>
-          <div class="nickname-input-group">
-            <div class="color-picker-dot" id="avatar-color-preview" style="background-color: #f43f5e;" title="랜덤 아바타 색상"></div>
-            <input 
-              type="text" 
-              id="lobby-nickname" 
-              class="lobby-input" 
-              placeholder="멋진 닉네임을 입력하세요" 
-              maxlength="16" 
-              value=""
-            >
-            <button type="button" class="btn-random-color" id="btn-random-color" title="색상 무작위 변경">
-              <i class="ph ph-shuffle"></i>
+          <div class="lobby-section">
+            <label class="lobby-label" for="lobby-nickname">
+              <i class="ph ph-user"></i> 내 닉네임 설정
+            </label>
+            <div class="nickname-input-group">
+              <div class="color-picker-dot" id="avatar-color-preview" style="background-color: #ff3b30;" title="랜덤 아바타 색상"></div>
+              <input
+                type="text"
+                id="lobby-nickname"
+                class="lobby-input"
+                placeholder="멋진 닉네임을 입력하세요"
+                maxlength="16"
+                value=""
+              >
+              <button type="button" class="btn-random-color" id="btn-random-color" title="색상 무작위 변경" aria-label="아바타 색상 랜덤 변경">
+                <i class="ph ph-shuffle"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="lobby-tabs">
+            <button type="button" class="lobby-tab-btn active" id="tab-btn-create-room">
+              <i class="ph-bold ph-plus-circle"></i> 새 파티방 만들기
+            </button>
+            <button type="button" class="lobby-tab-btn" id="tab-btn-join-room">
+              <i class="ph-bold ph-sign-in"></i> 방 번호로 입장
             </button>
           </div>
-        </div>
 
-        <!-- Action Choice (Create Room / Join Room) -->
-        <div class="lobby-tabs">
-          <button class="lobby-tab-btn active" id="tab-btn-create-room">
-            <i class="ph-bold ph-plus-circle"></i> 새 파티방 만들기
-          </button>
-          <button class="lobby-tab-btn" id="tab-btn-join-room">
-            <i class="ph-bold ph-sign-in"></i> 방 번호로 입장
-          </button>
-        </div>
-
-        <!-- Create Room Form -->
-        <form class="lobby-form" id="form-create-room" onsubmit="event.preventDefault(); window.handleCreateRoomClick();">
-          <div class="form-group">
-            <label class="form-label" for="new-room-name">방 이름</label>
-            <input type="text" id="new-room-name" class="lobby-input" placeholder="예: 불금 팝콘 영화관 🍿" maxlength="30">
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="new-room-video">처음 재생할 유튜브 링크 (선택)</label>
-            <input type="text" id="new-room-video" class="lobby-input font-mono" placeholder="https://www.youtube.com/watch?v=...">
-          </div>
-          <button type="button" class="btn-lobby-submit btn-rose" id="btn-submit-create-room" onclick="window.handleCreateRoomClick()">
-            <i class="ph-bold ph-rocket-launch"></i> 파티방 생성하고 입장하기
-          </button>
-        </form>
-
-        <!-- Join Room Form -->
-        <form class="lobby-form" id="form-join-room" style="display: none;" onsubmit="event.preventDefault(); window.handleJoinRoomClick();">
-          <div class="form-group">
-            <label class="form-label" for="join-room-id">초대 코드 또는 방 ID</label>
-            <input type="text" id="join-room-id" class="lobby-input font-mono" placeholder="예: a1b2c3d4">
-          </div>
-          <button type="button" class="btn-lobby-submit btn-cyan" id="btn-submit-join-room" onclick="window.handleJoinRoomClick()">
-            <i class="ph-bold ph-sign-in"></i> 파티방 참가하기
-          </button>
-        </form>
-
-        <!-- Public Rooms Explorer -->
-        <div class="public-rooms-section">
-          <div class="public-rooms-header">
-            <span class="public-rooms-title">
-              <i class="ph-bold ph-circles-four"></i> 열려있는 공개 파티방
-            </span>
-            <button class="btn-refresh-rooms" id="btn-refresh-rooms" title="새로고침">
-              <i class="ph ph-arrow-clockwise" id="icon-refresh-rooms"></i>
+          <form class="lobby-form" id="form-create-room" onsubmit="event.preventDefault(); window.handleCreateRoomClick();">
+            <div class="form-group">
+              <label class="form-label" for="new-room-name">방 이름</label>
+              <input type="text" id="new-room-name" class="lobby-input" placeholder="예: 불금 팝콘 영화관" maxlength="30">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-room-video">처음 재생할 유튜브 링크 (선택)</label>
+              <input type="text" id="new-room-video" class="lobby-input font-mono" placeholder="https://www.youtube.com/watch?v=...">
+            </div>
+            <button type="button" class="btn-lobby-submit btn-rose" id="btn-submit-create-room" onclick="window.handleCreateRoomClick()">
+              <i class="ph-bold ph-rocket-launch"></i> 파티방 생성하고 입장하기
             </button>
-          </div>
-          <div class="public-rooms-list" id="public-rooms-list">
-            <div class="no-public-rooms">현재 진행 중인 공개 파티가 없습니다. 첫 방을 만들어보세요!</div>
+          </form>
+
+          <form class="lobby-form" id="form-join-room" style="display: none;" onsubmit="event.preventDefault(); window.handleJoinRoomClick();">
+            <div class="form-group">
+              <label class="form-label" for="join-room-id">초대 코드 또는 방 ID</label>
+              <input type="text" id="join-room-id" class="lobby-input font-mono" placeholder="예: a1b2c3d4">
+            </div>
+            <button type="button" class="btn-lobby-submit btn-cyan" id="btn-submit-join-room" onclick="window.handleJoinRoomClick()">
+              <i class="ph-bold ph-sign-in"></i> 파티방 참가하기
+            </button>
+          </form>
+
+          <div class="public-rooms-section">
+            <div class="public-rooms-header">
+              <span class="public-rooms-title">
+                <i class="ph-bold ph-circles-four"></i> 열려있는 공개 파티방
+              </span>
+              <button type="button" class="btn-refresh-rooms" id="btn-refresh-rooms" title="새로고침" aria-label="방 목록 새로고침">
+                <i class="ph ph-arrow-clockwise" id="icon-refresh-rooms"></i>
+              </button>
+            </div>
+            <div class="public-rooms-list" id="public-rooms-list">
+              <div class="no-public-rooms">현재 진행 중인 공개 파티가 없습니다. 첫 방을 만들어보세요.</div>
+            </div>
           </div>
         </div>
+        <div class="joycon-rail joycon-right" aria-hidden="true"></div>
       </div>
     </div>
-
   </div>
 
-  <!-- Floating Reaction Particles Container -->
   <div class="floating-reactions-layer" id="reactions-layer"></div>
-
-  <!-- Global Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <!-- YouTube IFrame API Script -->
+  <script>
+    (function() {
+      var btn = document.getElementById('theme-toggle-btn');
+      var label = document.getElementById('theme-label');
+      function sync(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        if (btn) btn.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
+        if (label) label.textContent = theme === 'dark' ? '다크' : '라이트';
+      }
+      sync(document.documentElement.getAttribute('data-theme') || 'light');
+      if (btn) {
+        btn.addEventListener('click', function() {
+          var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          sync(next);
+          try { localStorage.setItem('portal-theme', next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
   <script src="https://www.youtube.com/iframe_api"></script>
-  <!-- Application Script -->
   <script src="static/app.js?v=6.0"></script>
 </body>
 </html>

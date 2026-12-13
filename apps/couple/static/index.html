@@ -1,335 +1,316 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>우리 둘만의 커플 스페이스 💕</title>
+  <title>우리 둘만의 커플 스페이스 · yeardayhour</title>
   <meta name="description" content="커플 절약 가계부와 데이트 캘린더, D-Day 기념일 기록">
-  <!-- Fonts -->
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function() {
+      try {
+        var saved = localStorage.getItem('portal-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💖</text></svg>">
 </head>
 <body>
-  <div class="background-decorations">
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
-    <div class="blob blob-3"></div>
-  </div>
+  <!-- Unified Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="header-left">
+        <a href="/" class="brand-wordmark">← yeardayhour</a>
+        <span class="nav-divider" aria-hidden="true">·</span>
+        <span class="brand-name" id="coupleTitle">우리 커플 다이어리</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="커플 다이어리 메뉴">
+        <button type="button" class="nav-tab active" data-tab="savings" id="tabSavingsBtn">아낀 돈</button>
+        <button type="button" class="nav-tab" data-tab="meetings" id="tabMeetingsBtn">만난 날</button>
+        <button type="button" class="nav-tab" data-tab="milestones" id="tabMilestonesBtn">기념일</button>
+        <button type="button" class="nav-tab" data-tab="settings" id="tabSettingsBtn">설정</button>
+      </nav>
+
+      <div class="header-right">
+        <div class="dday-stat font-mono" id="headerDdayPill" title="만난 날 기준 D-Day">
+          D+<span id="dDayCount">0</span>일
+        </div>
+        <button id="theme-toggle-btn" type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="라이트/다크 테마 전환">
+          <span class="theme-switch-track">
+            <span class="theme-switch-thumb">
+              <svg class="icon-sun" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+              <svg class="icon-moon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </span>
+          </span>
+          <span id="theme-label" class="theme-switch-label">라이트</span>
+        </button>
+      </div>
+    </div>
+  </header>
 
   <div id="app" class="app-container">
-    <!-- Header -->
-    <header class="app-header">
-      <div class="header-left">
-        <div class="brand-badge">
-          <span class="heart-pulse">💖</span>
-          <span class="brand-name" id="coupleTitle">우리 커플 다이어리</span>
-        </div>
-      </div>
-      <div class="header-right">
-        <div class="dday-pill" id="headerDdayPill" title="만난 날 기준 D-Day">
-          <span class="dday-icon">⏳</span>
-          <span class="dday-text">D+<span id="dDayCount">0</span>일째</span>
-        </div>
-      </div>
-    </header>
-
-    <!-- Navigation Tabs -->
-    <nav class="nav-tabs">
-      <button class="nav-tab active" data-tab="savings" id="tabSavingsBtn">
-        <span class="tab-icon">💰</span>
-        <span class="tab-label">아낀 돈</span>
-      </button>
-      <button class="nav-tab" data-tab="meetings" id="tabMeetingsBtn">
-        <span class="tab-icon">📅</span>
-        <span class="tab-label">만난 날</span>
-      </button>
-      <button class="nav-tab" data-tab="milestones" id="tabMilestonesBtn">
-        <span class="tab-icon">🎁</span>
-        <span class="tab-label">기념일 & D-Day</span>
-      </button>
-      <button class="nav-tab" data-tab="settings" id="tabSettingsBtn">
-        <span class="tab-icon">⚙️</span>
-        <span class="tab-label">설정</span>
-      </button>
-    </nav>
-
-    <!-- Main Content Area -->
     <main class="main-content">
 
       <!-- ================= SECTION 1: 아낀 돈 (Savings) ================= -->
       <section id="savingsSection" class="tab-section active">
-        <!-- Hero Total Savings Card -->
-        <div class="hero-card glassmorphism">
-          <div class="hero-header">
-            <span class="hero-sub">우리가 함께 알뜰살뜰 모은 소중한</span>
-            <div class="hero-amount-wrap">
-              <span class="hero-currency">₩</span>
-              <h1 class="hero-amount" id="statAllTotal">0</h1>
-              <span class="hero-unit">원 절약!</span>
-            </div>
-            <p class="hero-desc" id="savingsHeroSubtitle">작은 선택들이 모여 큰 사랑이 돼요 ✨</p>
-          </div>
-
-          <!-- Partner Breakdown Summary Cards -->
-          <div class="partner-breakdown-grid">
-            <div class="partner-card donghwan" id="cardDonghwan">
-              <div class="p-card-header">
-                <span class="p-avatar">👨</span>
-                <span class="p-name" id="labelP1Name">동환</span>
-                <span class="p-tag blue">💙</span>
+        <div class="switch-console-frame hero-frame">
+          <div class="joycon-rail joycon-left" aria-hidden="true"></div>
+          <div class="hero-card glassmorphism">
+            <div class="hero-header">
+              <span class="hero-sub">우리가 함께 알뜰살뜰 모은 소중한 기록</span>
+              <div class="hero-amount-wrap font-mono">
+                <span class="hero-currency">₩</span>
+                <h1 class="hero-amount" id="statAllTotal">0</h1>
+                <span class="hero-unit">원 절약</span>
               </div>
-              <div class="p-card-body">
-                <span class="p-amount" id="statP1Total">₩0</span>
-                <span class="p-count" id="statP1Count">0건 절약</span>
-              </div>
+              <p class="hero-desc" id="savingsHeroSubtitle">작은 선택들이 모여 큰 추억이 돼요</p>
             </div>
 
-            <div class="partner-card hyunyoung" id="cardHyunyoung">
-              <div class="p-card-header">
-                <span class="p-avatar">👩</span>
-                <span class="p-name" id="labelP2Name">현영</span>
-                <span class="p-tag pink">💖</span>
+            <div class="partner-breakdown-grid">
+              <div class="partner-card donghwan" id="cardDonghwan">
+                <div class="p-card-header">
+                  <span class="p-avatar">👨</span>
+                  <span class="p-name" id="labelP1Name">동환</span>
+                </div>
+                <div class="p-card-body">
+                  <span class="p-amount font-mono" id="statP1Total">₩0</span>
+                  <span class="p-count font-mono" id="statP1Count">0건 절약</span>
+                </div>
               </div>
-              <div class="p-card-body">
-                <span class="p-amount" id="statP2Total">₩0</span>
-                <span class="p-count" id="statP2Count">0건 절약</span>
+
+              <div class="partner-card hyunyoung" id="cardHyunyoung">
+                <div class="p-card-header">
+                  <span class="p-avatar">👩</span>
+                  <span class="p-name" id="labelP2Name">현영</span>
+                </div>
+                <div class="p-card-body">
+                  <span class="p-amount font-mono" id="statP2Total">₩0</span>
+                  <span class="p-count font-mono" id="statP2Count">0건 절약</span>
+                </div>
+              </div>
+
+              <div class="partner-card together" id="cardTogether">
+                <div class="p-card-header">
+                  <span class="p-avatar">👫</span>
+                  <span class="p-name">함께</span>
+                </div>
+                <div class="p-card-body">
+                  <span class="p-amount font-mono" id="statTogetherTotal">₩0</span>
+                  <span class="p-count font-mono" id="statTogetherCount">0건 절약</span>
+                </div>
               </div>
             </div>
 
-            <div class="partner-card together" id="cardTogether">
-              <div class="p-card-header">
-                <span class="p-avatar">👫</span>
-                <span class="p-name">함께</span>
-                <span class="p-tag purple">💕</span>
+            <div class="metric-grid">
+              <div class="metric-card" id="cardToday">
+                <span class="metric-label">오늘 아낀 돈</span>
+                <span class="metric-val font-mono" id="statTodayTotal">₩0</span>
               </div>
-              <div class="p-card-body">
-                <span class="p-amount" id="statTogetherTotal">₩0</span>
-                <span class="p-count" id="statTogetherCount">0건 절약</span>
+              <div class="metric-card" id="cardWeek">
+                <span class="metric-label">이번 주 아낀 돈</span>
+                <span class="metric-val font-mono" id="statWeekTotal">₩0</span>
+              </div>
+              <div class="metric-card highlight" id="cardMonth">
+                <span class="metric-label">이번 달 아낀 돈</span>
+                <span class="metric-val font-mono" id="statMonthTotal">₩0</span>
+              </div>
+              <div class="metric-card" id="cardYear">
+                <span class="metric-label">올해 아낀 돈</span>
+                <span class="metric-val font-mono" id="statYearTotal">₩0</span>
               </div>
             </div>
-          </div>
 
-          <!-- Summary Metric 4-Grid -->
-          <div class="metric-grid">
-            <div class="metric-card" id="cardToday">
-              <span class="metric-label">오늘 아낀 돈</span>
-              <span class="metric-val" id="statTodayTotal">₩0</span>
-            </div>
-            <div class="metric-card" id="cardWeek">
-              <span class="metric-label">이번 주 아낀 돈</span>
-              <span class="metric-val" id="statWeekTotal">₩0</span>
-            </div>
-            <div class="metric-card highlight" id="cardMonth">
-              <span class="metric-label">이번 달 아낀 돈</span>
-              <span class="metric-val" id="statMonthTotal">₩0</span>
-            </div>
-            <div class="metric-card" id="cardYear">
-              <span class="metric-label">올해 아낀 돈</span>
-              <span class="metric-val" id="statYearTotal">₩0</span>
-            </div>
-          </div>
-
-          <!-- Fun Conversion Showcase (이 돈으로 할 수 있는 것!) -->
-          <div class="conversion-box">
-            <div class="conv-header">
-              <span class="conv-sparkle">💡</span>
-              <span class="conv-title">아낀 돈으로 우리는 지금...</span>
-            </div>
-            <div class="conv-carousel" id="convCarousel">
-              <!-- Dynamically populated -->
+            <div class="conversion-box">
+              <div class="conv-header">
+                <span class="conv-title">아낀 돈으로 환산하면</span>
+              </div>
+              <div class="conv-carousel" id="convCarousel"></div>
             </div>
           </div>
+          <div class="joycon-rail joycon-right" aria-hidden="true"></div>
         </div>
 
-        <!-- Author Filter Tabs (동환 / 현영 / 전체) -->
         <div class="author-subtabs" id="authorSubTabs">
-          <button class="author-tab-btn active" data-author="all">
-            <span>✨ 전체 모아보기</span>
+          <button type="button" class="author-tab-btn active" data-author="all">
+            <span>전체 모아보기</span>
           </button>
-          <button class="author-tab-btn donghwan-tab" data-author="동환">
-            <span>👨 동환 탭</span>
-            <span class="tab-badge blue" id="tabBadgeP1">₩0</span>
+          <button type="button" class="author-tab-btn donghwan-tab" data-author="동환">
+            <span>동환</span>
+            <span class="tab-badge blue font-mono" id="tabBadgeP1">₩0</span>
           </button>
-          <button class="author-tab-btn hyunyoung-tab" data-author="현영">
-            <span>👩 현영 탭</span>
-            <span class="tab-badge pink" id="tabBadgeP2">₩0</span>
+          <button type="button" class="author-tab-btn hyunyoung-tab" data-author="현영">
+            <span>현영</span>
+            <span class="tab-badge pink font-mono" id="tabBadgeP2">₩0</span>
           </button>
-          <button class="author-tab-btn" data-author="우리">
-            <span>👫 함께 탭</span>
+          <button type="button" class="author-tab-btn" data-author="우리">
+            <span>함께</span>
           </button>
         </div>
 
-        <!-- Action & Filter Bar -->
         <div class="action-bar">
-          <button class="btn-primary pulse-btn" id="openAddSavingModalBtn">
-            <span class="btn-icon">➕</span>
-            <span id="btnAddSavingText">아낀 돈 기록하기</span>
+          <button type="button" class="btn-primary" id="openAddSavingModalBtn">
+            <span id="btnAddSavingText">+ 아낀 돈 기록하기</span>
           </button>
-          
+
           <div class="filter-controls">
             <div class="period-segments" id="periodSegments">
-              <button class="segment-btn active" data-period="all">전체 기간</button>
-              <button class="segment-btn" data-period="month">이번 달</button>
-              <button class="segment-btn" data-period="week">이번 주</button>
-              <button class="segment-btn" data-period="day">오늘</button>
-              <button class="segment-btn" data-period="year">올해</button>
+              <button type="button" class="segment-btn active" data-period="all">전체 기간</button>
+              <button type="button" class="segment-btn" data-period="month">이번 달</button>
+              <button type="button" class="segment-btn" data-period="week">이번 주</button>
+              <button type="button" class="segment-btn" data-period="day">오늘</button>
+              <button type="button" class="segment-btn" data-period="year">올해</button>
             </div>
           </div>
         </div>
 
-        <!-- Category & Search Filters -->
         <div class="secondary-filter-bar">
           <div class="category-chips" id="categoryChips">
-            <button class="chip-btn active" data-cat="전체">전체 카테고리</button>
-            <button class="chip-btn" data-cat="식비">🍔 식비</button>
-            <button class="chip-btn" data-cat="카페/간식">☕ 카페</button>
-            <button class="chip-btn" data-cat="교통">🚕 교통</button>
-            <button class="chip-btn" data-cat="쇼핑">🛍️ 쇼핑</button>
-            <button class="chip-btn" data-cat="데이트">🎡 데이트</button>
-            <button class="chip-btn" data-cat="기타">✨ 기타</button>
+            <button type="button" class="chip-btn active" data-cat="전체">전체</button>
+            <button type="button" class="chip-btn" data-cat="식비">식비</button>
+            <button type="button" class="chip-btn" data-cat="카페/간식">카페</button>
+            <button type="button" class="chip-btn" data-cat="교통">교통</button>
+            <button type="button" class="chip-btn" data-cat="쇼핑">쇼핑</button>
+            <button type="button" class="chip-btn" data-cat="데이트">데이트</button>
+            <button type="button" class="chip-btn" data-cat="기타">기타</button>
           </div>
           <div class="search-box">
-            <span class="search-icon">🔍</span>
             <input type="text" id="savingsSearchInput" placeholder="항목이나 설명 검색..." />
           </div>
         </div>
 
-        <!-- Savings History List -->
-        <div class="history-container">
+        <div class="history-container glassmorphism">
           <div class="history-header">
             <h2 class="section-title"><span id="savingsListAuthorLabel">전체</span> 절약 히스토리 (<span id="savingsListCount">0</span>건)</h2>
-            <div class="period-sum-badge">
-              선택 합계: <strong id="currentFilterSum">₩0</strong>
+            <div class="period-sum-badge font-mono">
+              선택 합계 <strong id="currentFilterSum">₩0</strong>
             </div>
           </div>
 
-          <div class="history-list" id="savingsList">
-            <!-- Dynamic items -->
-          </div>
+          <div class="history-list" id="savingsList"></div>
         </div>
       </section>
 
       <!-- ================= SECTION 2: 만난 날 (Meetings & Calendar) ================= -->
       <section id="meetingsSection" class="tab-section">
-        <!-- Calendar Hero Stats -->
         <div class="calendar-hero glassmorphism">
           <div class="cal-stat-item">
-            <span class="cal-stat-icon">💖</span>
             <div class="cal-stat-info">
-              <span class="cal-stat-label">첫 만남(26.02.20)부터</span>
-              <h2 class="cal-stat-num" id="calDdayDisplay">D+0</h2>
+              <span class="cal-stat-label">첫 만남부터</span>
+              <h2 class="cal-stat-num font-mono" id="calDdayDisplay">D+0</h2>
             </div>
           </div>
           <div class="cal-stat-divider"></div>
           <div class="cal-stat-item">
-            <span class="cal-stat-icon">💑</span>
             <div class="cal-stat-info">
               <span class="cal-stat-label">함께 만난 날</span>
-              <h2 class="cal-stat-num" id="calTotalMeetings">0일</h2>
+              <h2 class="cal-stat-num font-mono" id="calTotalMeetings">0일</h2>
             </div>
           </div>
           <div class="cal-stat-divider"></div>
           <div class="cal-stat-item">
-            <span class="cal-stat-icon">🗓️</span>
             <div class="cal-stat-info">
               <span class="cal-stat-label">이번 달 데이트</span>
-              <h2 class="cal-stat-num" id="calMonthMeetings">0회</h2>
+              <h2 class="cal-stat-num font-mono" id="calMonthMeetings">0회</h2>
             </div>
           </div>
           <div class="cal-stat-divider"></div>
           <div class="cal-stat-item">
-            <span class="cal-stat-icon">🎁</span>
             <div class="cal-stat-info">
               <span class="cal-stat-label" id="calNextMilestoneLabel">다음 기념일</span>
-              <h2 class="cal-stat-num" id="calNextMilestoneVal">D-0</h2>
+              <h2 class="cal-stat-num font-mono" id="calNextMilestoneVal">D-0</h2>
             </div>
           </div>
         </div>
 
-        <!-- Interactive Calendar Card -->
-        <div class="calendar-card glassmorphism">
-          <div class="cal-header">
-            <div class="cal-nav">
-              <button class="cal-nav-btn" id="calPrevMonthBtn" title="이전 달">◀</button>
-              <h3 class="cal-current-title" id="calCurrentMonthTitle">2026년 2월</h3>
-              <button class="cal-nav-btn" id="calNextMonthBtn" title="다음 달">▶</button>
+        <div class="switch-console-frame">
+          <div class="joycon-rail joycon-left" aria-hidden="true"></div>
+          <div class="calendar-card">
+            <div class="cal-header">
+              <div class="cal-nav">
+                <button type="button" class="cal-nav-btn" id="calPrevMonthBtn" title="이전 달">◀</button>
+                <h3 class="cal-current-title" id="calCurrentMonthTitle">2026년 2월</h3>
+                <button type="button" class="cal-nav-btn" id="calNextMonthBtn" title="다음 달">▶</button>
+              </div>
+              <div class="cal-actions">
+                <button type="button" class="btn-subtle" id="calTodayBtn">오늘</button>
+              </div>
             </div>
-            <div class="cal-actions">
-              <button class="btn-subtle" id="calTodayBtn">오늘</button>
+
+            <div class="cal-weekday-grid">
+              <div class="cal-weekday sun">일</div>
+              <div class="cal-weekday">월</div>
+              <div class="cal-weekday">화</div>
+              <div class="cal-weekday">수</div>
+              <div class="cal-weekday">목</div>
+              <div class="cal-weekday">금</div>
+              <div class="cal-weekday sat">토</div>
+            </div>
+
+            <div class="cal-days-grid" id="calDaysGrid"></div>
+
+            <div class="cal-footer-guide">
+              <span class="guide-item">❤️ 만난 날 (클릭하여 체크)</span>
+              <span class="guide-item">· 오늘 날짜 강조</span>
+              <span class="guide-item">· 🎀 1일 시작일</span>
             </div>
           </div>
-
-          <div class="cal-weekday-grid">
-            <div class="cal-weekday sun">일</div>
-            <div class="cal-weekday">월</div>
-            <div class="cal-weekday">화</div>
-            <div class="cal-weekday">수</div>
-            <div class="cal-weekday">목</div>
-            <div class="cal-weekday">금</div>
-            <div class="cal-weekday sat">토</div>
-          </div>
-
-          <!-- Calendar Days Grid -->
-          <div class="cal-days-grid" id="calDaysGrid">
-            <!-- Dynamically generated days -->
-          </div>
-
-          <div class="cal-footer-guide">
-            <span class="guide-item"><span class="badge-sample heart">❤️</span> 만난 날 (클릭하여 체크/토글)</span>
-            <span class="guide-item"><span class="badge-sample today"></span> 오늘</span>
-            <span class="guide-item"><span class="badge-sample start">🎀</span> 260220(1일)</span>
-          </div>
+          <div class="joycon-rail joycon-right" aria-hidden="true"></div>
         </div>
 
-        <!-- Selected Date Detail Box -->
         <div class="date-detail-box glassmorphism" id="dateDetailBox" style="display: none;">
           <div class="detail-header">
             <div class="detail-title-wrap">
               <span class="detail-icon" id="detailIcon">❤️</span>
-              <h3 class="detail-date" id="detailDateText">2026-02-20</h3>
-              <span class="detail-dday-badge" id="detailDdayBadge">D+1</span>
+              <h3 class="detail-date font-mono" id="detailDateText">2026-02-20</h3>
+              <span class="detail-dday-badge font-mono" id="detailDdayBadge">D+1</span>
             </div>
-            <button class="btn-close-detail" id="closeDetailBoxBtn">✕</button>
+            <button type="button" class="btn-close-detail" id="closeDetailBoxBtn">✕</button>
           </div>
-          
+
           <div class="detail-body">
             <div class="detail-input-group">
-              <label>데이트 장소 / 활동</label>
+              <label for="detailLocationInput">데이트 장소 / 활동</label>
               <input type="text" id="detailLocationInput" placeholder="예: 성수동 카페거리, 한강 피크닉" />
             </div>
             <div class="detail-input-group">
-              <label>그날의 추억 메모</label>
+              <label for="detailNoteInput">그날의 추억 메모</label>
               <textarea id="detailNoteInput" rows="2" placeholder="우리가 나눈 소중한 이야기, 기억하고 싶은 순간"></textarea>
             </div>
             <div class="detail-mood-selector">
               <label>그날의 무드</label>
               <div class="mood-icons" id="moodIconsContainer">
-                <button class="mood-btn active" data-mood="❤️">❤️</button>
-                <button class="mood-btn" data-mood="💖">💖</button>
-                <button class="mood-btn" data-mood="☕">☕</button>
-                <button class="mood-btn" data-mood="🍿">🍿</button>
-                <button class="mood-btn" data-mood="🍽️">🍽️</button>
-                <button class="mood-btn" data-mood="🚗">🚗</button>
-                <button class="mood-btn" data-mood="✨">✨</button>
+                <button type="button" class="mood-btn active" data-mood="❤️">❤️</button>
+                <button type="button" class="mood-btn" data-mood="💖">💖</button>
+                <button type="button" class="mood-btn" data-mood="☕">☕</button>
+                <button type="button" class="mood-btn" data-mood="🍿">🍿</button>
+                <button type="button" class="mood-btn" data-mood="🍽️">🍽️</button>
+                <button type="button" class="mood-btn" data-mood="🚗">🚗</button>
+                <button type="button" class="mood-btn" data-mood="✨">✨</button>
               </div>
             </div>
           </div>
 
           <div class="detail-footer">
-            <button class="btn-danger" id="detailDeleteBtn">만남 취소</button>
-            <button class="btn-primary" id="detailSaveBtn">저장하기</button>
+            <button type="button" class="btn-danger" id="detailDeleteBtn">만남 취소</button>
+            <button type="button" class="btn-primary" id="detailSaveBtn">저장하기</button>
           </div>
         </div>
 
-        <!-- Recent Meeting Log Feed -->
         <div class="recent-meetings-card glassmorphism">
           <h3 class="section-title">최근 데이트 기록</h3>
-          <div class="recent-list" id="recentMeetingsList">
-            <!-- Dynamically populated -->
-          </div>
+          <div class="recent-list" id="recentMeetingsList"></div>
         </div>
       </section>
 
@@ -338,16 +319,14 @@
         <div class="milestones-hero glassmorphism">
           <div class="ms-hero-center">
             <span class="ms-badge">시작일 : 2026년 2월 20일 (1일)</span>
-            <h1 class="ms-big-dday" id="msHeroDday">D+0</h1>
-            <p class="ms-hero-text">우리의 모든 날, 모든 순간이 기념일이에요 💕</p>
+            <h1 class="ms-big-dday font-mono" id="msHeroDday">D+0</h1>
+            <p class="ms-hero-text">우리의 모든 날, 모든 순간이 기념일이에요</p>
           </div>
         </div>
 
-        <div class="milestone-cards-container">
+        <div class="milestone-cards-container glassmorphism">
           <h3 class="section-title">다가오는 특별한 날들</h3>
-          <div class="milestones-grid" id="milestonesGrid">
-            <!-- Dynamic Milestone Cards -->
-          </div>
+          <div class="milestones-grid" id="milestonesGrid"></div>
         </div>
       </section>
 
@@ -359,7 +338,7 @@
             <div class="form-group">
               <label for="settingStartDate">만난 날 시작일 (기준일)</label>
               <input type="date" id="settingStartDate" value="2026-02-20" required />
-              <small class="helper-text">사용자가 지정한 기준일(2026-02-20)부터 D+1일로 계산됩니다.</small>
+              <small class="helper-text">지정한 기준일부터 D+1일로 계산됩니다.</small>
             </div>
 
             <div class="form-group">
@@ -378,17 +357,14 @@
               </div>
             </div>
 
-            <button type="submit" class="btn-primary" style="width: 100%; margin-top: 1rem;">
-              설정 저장하기
-            </button>
+            <button type="submit" class="btn-primary btn-full">설정 저장하기</button>
           </form>
         </div>
 
-        <div class="info-card glassmorphism" style="margin-top: 1.5rem;">
-          <h3 class="section-title">ℹ️ 프라이빗 커플 앱 안내</h3>
-          <p style="color: var(--text-secondary); line-height: 1.6; font-size: 0.95rem;">
-            본 앱은 두 사람만을 위해 OCI 인프라에 안전하게 배포된 비공개(Hidden) 웹앱입니다.<br>
-            포털 대문에는 노출되지 않으며, 기록된 모든 아낀 돈 내역과 데이트 날짜는 서버 내 전용 SQLite 데이터베이스에 영구 보존됩니다.
+        <div class="info-card glassmorphism">
+          <h3 class="section-title">프라이빗 커플 앱 안내</h3>
+          <p class="info-desc">
+            본 앱은 두 사람만을 위해 배포된 비공개(Hidden) 웹앱입니다. 포털 대문에는 노출되지 않으며, 기록된 모든 절약 내역과 데이트 날짜는 서버 내 전용 SQLite 데이터베이스에 영구 보존됩니다.
           </p>
         </div>
       </section>
@@ -400,23 +376,20 @@
       <div class="modal-content glassmorphism">
         <div class="modal-header">
           <div class="modal-title-wrap">
-            <span class="modal-icon">💸</span>
             <h3 class="modal-title" id="modalSavingTitle">아낀 돈 기록하기</h3>
           </div>
-          <button class="modal-close-btn" id="closeSavingModalBtn">✕</button>
+          <button type="button" class="modal-close-btn" id="closeSavingModalBtn">✕</button>
         </div>
 
         <form id="savingForm">
           <input type="hidden" id="savingEditId" value="" />
 
-          <!-- Amount -->
           <div class="form-group">
             <label for="savingAmountInput">아낀 금액 (원) <span class="required">*</span></label>
             <div class="amount-input-wrap">
-              <span class="amount-prefix">₩</span>
+              <span class="amount-prefix font-mono">₩</span>
               <input type="number" id="savingAmountInput" placeholder="0" min="1" step="100" required />
             </div>
-            <!-- Quick Amount Chips -->
             <div class="quick-amount-chips">
               <button type="button" class="q-chip" data-add="1000">+1천</button>
               <button type="button" class="q-chip" data-add="3000">+3천</button>
@@ -427,28 +400,23 @@
             </div>
           </div>
 
-          <!-- Title / Item -->
           <div class="form-group">
             <label for="savingTitleInput">항목 (제목) <span class="required">*</span></label>
-            <input type="text" id="savingTitleInput" placeholder="예: 카레 대신 햄버거, 커피값 세이브, 택시 대신 지하철" required />
-            
-            <!-- Example Template Chips -->
+            <input type="text" id="savingTitleInput" placeholder="예: 카레 대신 햄버거, 커피값 세이브" required />
             <div class="example-chips" id="exampleChips">
-              <button type="button" class="ex-chip" data-text="카레 대신 햄버거" data-cat="식비">🍔 카레 대신 햄버거</button>
-              <button type="button" class="ex-chip" data-text="배달 대신 집밥 요리" data-cat="식비">🍲 집밥 요리</button>
-              <button type="button" class="ex-chip" data-text="택시 대신 지하철 이용" data-cat="교통">🚇 지하철 이용</button>
-              <button type="button" class="ex-chip" data-text="카페 대신 텀블러" data-cat="카페/간식">☕ 텀블러 커피</button>
-              <button type="button" class="ex-chip" data-text="충동구매 참음!" data-cat="쇼핑">🛍️ 쇼핑 참기</button>
+              <button type="button" class="ex-chip" data-text="카레 대신 햄버거" data-cat="식비">카레 대신 햄버거</button>
+              <button type="button" class="ex-chip" data-text="배달 대신 집밥 요리" data-cat="식비">집밥 요리</button>
+              <button type="button" class="ex-chip" data-text="택시 대신 지하철 이용" data-cat="교통">지하철 이용</button>
+              <button type="button" class="ex-chip" data-text="카페 대신 텀블러" data-cat="카페/간식">텀블러 커피</button>
+              <button type="button" class="ex-chip" data-text="충동구매 참음!" data-cat="쇼핑">쇼핑 참기</button>
             </div>
           </div>
 
-          <!-- Date -->
           <div class="form-group">
-            <label for="savingDateInput">날짜 (KST 기본 자동지정)</label>
+            <label for="savingDateInput">날짜 (KST)</label>
             <input type="date" id="savingDateInput" required />
           </div>
 
-          <!-- Category -->
           <div class="form-group">
             <label for="savingCategorySelect">카테고리</label>
             <select id="savingCategorySelect">
@@ -461,7 +429,6 @@
             </select>
           </div>
 
-          <!-- Author (누가 아꼈는지) -->
           <div class="form-group">
             <label>누가 아꼈나요? <span class="required">*</span></label>
             <div class="author-radios" id="authorRadios">
@@ -480,10 +447,9 @@
             </div>
           </div>
 
-          <!-- Description / Reason -->
           <div class="form-group">
             <label for="savingDescInput">상세 사유 및 설명</label>
-            <textarea id="savingDescInput" rows="2" placeholder="예: 카레를 먹을 것을 햄버거로 바꿔서 생긴 차익 3500원 절약!"></textarea>
+            <textarea id="savingDescInput" rows="2" placeholder="절약하게 된 계기나 메모를 남겨주세요"></textarea>
           </div>
 
           <div class="modal-footer">
@@ -494,30 +460,47 @@
       </div>
     </div>
 
-    <!-- Toast Notification Container -->
     <div class="toast-container" id="toastContainer"></div>
 
-    <!-- Mobile Bottom Navigation Bar -->
-    <nav class="mobile-bottom-nav">
-      <button class="m-nav-item active" data-tab="savings">
+    <nav class="mobile-bottom-nav" aria-label="모바일 메뉴">
+      <button type="button" class="m-nav-item active" data-tab="savings">
         <span class="m-icon">💰</span>
         <span class="m-label">아낀 돈</span>
       </button>
-      <button class="m-nav-item" data-tab="meetings">
+      <button type="button" class="m-nav-item" data-tab="meetings">
         <span class="m-icon">📅</span>
         <span class="m-label">만난 날</span>
       </button>
-      <button class="m-nav-item" data-tab="milestones">
+      <button type="button" class="m-nav-item" data-tab="milestones">
         <span class="m-icon">🎁</span>
         <span class="m-label">기념일</span>
       </button>
-      <button class="m-nav-item" data-tab="settings">
+      <button type="button" class="m-nav-item" data-tab="settings">
         <span class="m-icon">⚙️</span>
         <span class="m-label">설정</span>
       </button>
     </nav>
   </div>
 
+  <script>
+    (function() {
+      var btn = document.getElementById('theme-toggle-btn');
+      var label = document.getElementById('theme-label');
+      function sync(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        if (btn) btn.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
+        if (label) label.textContent = theme === 'dark' ? '다크' : '라이트';
+      }
+      sync(document.documentElement.getAttribute('data-theme') || 'light');
+      if (btn) {
+        btn.addEventListener('click', function() {
+          var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          sync(next);
+          try { localStorage.setItem('portal-theme', next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
   <script src="app.js"></script>
 </body>
 </html>

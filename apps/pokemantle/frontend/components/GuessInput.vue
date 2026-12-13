@@ -1,18 +1,19 @@
 <template>
-  <div class="space-y-4">
+  <div class="space-y-3">
     <div
       v-if="error_message"
-      class="p-4 text-red-700 dark:text-red-300 border-l-4 border-red-700 bg-red-50 dark:bg-stone-800"
+      class="p-3.5 text-[var(--danger)] border border-[rgba(217,45,32,0.28)] bg-[rgba(217,45,32,0.08)] rounded-xl"
       role="alert"
     >
-      <h3 class="text-sm font-medium">{{ $t(error_message) }}</h3>
+      <h3 class="text-xs sm:text-sm font-semibold">{{ $t(error_message) }}</h3>
     </div>
-    <div class="flex items-center justify-center w-full">
-      <div class="flex-shrink w-full relative">
+
+    <div class="flex items-center justify-center w-full gap-2">
+      <div class="flex-1 min-w-0 relative">
         <input
           v-t:guess-input-input
           type="text"
-          class="w-full p-2 box-border border-2 dark:text-slate-300 dark:bg-slate-700 border-gray-200 dark:border-slate-600 rounded focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-600 focus:ring-0"
+          class="w-full h-11 px-3.5 box-border bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-hairline)] rounded-xl text-sm focus:outline-none focus:border-[var(--accent)] focus:ring-0"
           :value="name"
           ref="nameInput"
           @input="debouncedNameInput"
@@ -23,15 +24,15 @@
         />
         <ul
           v-if="!isCloseAutocomplete && fuzzyPokemonNameMap.length > 0"
-          class="absolute z-10 mt-1 w-full bg-white dark:bg-slate-600 shadow-lg max-h-56 rounded ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none text-sm"
+          class="absolute z-20 mt-1.5 w-full bg-[var(--bg-elevated)] border border-[var(--border-hairline)] shadow-lg max-h-56 rounded-xl overflow-auto focus:outline-none text-sm"
         >
           <li
             v-for="(name_item, index) in fuzzyPokemonNameMap"
             :key="name_item.english_name"
-            class="text-gray-900 dark:text-slate-200 relative"
+            class="text-[var(--text-primary)] relative"
           >
             <div
-              class="w-full h-full p-2 text-left cursor-pointer focus:outline-none focus:ring-0 focus:bg-indigo-100 dark:focus:bg-indigo-900"
+              class="w-full h-full px-3.5 py-2.5 text-left cursor-pointer hover:bg-[var(--bg-subtle)] focus:outline-none focus:bg-[var(--accent-soft)]"
               ref="autocompleteButtons"
               :data-index="index"
               tabindex="0"
@@ -43,16 +44,16 @@
               @focusout="unfocusInput"
               @click="autocompleteItemClicked(name_item)"
             >
-              <span class="block ml-1 truncate">{{
-                name_item.local_name
-              }}</span>
+              <span class="block truncate font-medium">{{ name_item.local_name }}</span>
             </div>
           </li>
         </ul>
       </div>
+
       <button
+        type="button"
         v-t:guess-input-button
-        class="inline-flex flex-shrink-0 ml-1 py-2 px-3 font-medium text-white dark:text-slate-200 bg-indigo-600 dark:bg-indigo-700 border border-indigo-600 dark:border-indigo-800 rounded shadow-sm active:text-indigo-500 hover:bg-transparent dark:hover:bg-indigo-600 hover:text-indigo-600 focus:outline-none focus:ring"
+        class="inline-flex items-center justify-center flex-shrink-0 h-11 px-5 font-semibold text-sm text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)] rounded-xl transition-colors cursor-pointer focus:outline-none"
         @click="guess"
       ></button>
     </div>
@@ -118,7 +119,7 @@ const fuzzyPokemonNameMap = computed(() => {
       const english_name = state.translatePokemonName(local_name, true)
       return {
         english_name: english_name,
-        local_name: state.translatePokemonName(english_name, false), // to use proper-cased name
+        local_name: state.translatePokemonName(english_name, false),
       }
     })
   return result
@@ -175,7 +176,7 @@ function updateStatistics() {
 
 function getAutocompleteButton(index: number): HTMLButtonElement | undefined {
   return autocompleteButtons.value.find(
-    (v) => parseInt(v.dataset.index, 10) === index
+    (v) => parseInt(v.dataset.index || "-1", 10) === index
   )
 }
 
@@ -190,12 +191,12 @@ function focusNextAutocompleteButton() {
 function focusPrevAutocompleteButton() {
   if (focusedAutocompleteItemIndex.value === 0) {
     nameInput.value?.focus()
-  } else {
+  } else if (focusedAutocompleteItemIndex.value !== null) {
     getAutocompleteButton(focusedAutocompleteItemIndex.value - 1)?.focus()
   }
 }
 
-function unfocusInput(event) {
+function unfocusInput(event: FocusEvent) {
   if (event.relatedTarget === nameInput.value) {
     return
   }

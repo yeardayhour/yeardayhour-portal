@@ -1,13 +1,13 @@
 <template>
-  <details class="group">
+  <details class="group rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] overflow-hidden">
     <summary
-      class="flex items-center justify-between p-4 rounded cursor-pointer dark:text-slate-200 bg-gray-50 dark:bg-slate-700"
+      class="flex items-center justify-between p-4 cursor-pointer text-[var(--text-primary)] select-none"
     >
-      <h5 class="font-medium text-gray-900 dark:text-slate-200">
+      <h5 class="font-display font-semibold text-sm sm:text-base">
         {{ title }}
       </h5>
       <svg
-        class="flex-shrink-0 ml-1.5 w-5 h-5 transition duration-300 group-open:-rotate-180"
+        class="flex-shrink-0 ml-2 w-4 h-4 text-[var(--text-muted)] transition duration-200 group-open:-rotate-180"
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
         viewBox="0 0 24 24"
@@ -21,14 +21,14 @@
         />
       </svg>
     </summary>
-    <p class="px-4 mt-4 leading-relaxed text-gray-700 dark:text-slate-300">
+    <p class="px-4 pb-4 text-sm leading-relaxed text-[var(--text-secondary)] border-t border-[var(--border-hairline)] pt-3">
       <slot></slot>
     </p>
   </details>
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{
+defineProps<{
   title: string
 }>()
 </script>

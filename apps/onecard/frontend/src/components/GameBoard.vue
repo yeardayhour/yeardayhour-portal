@@ -1,100 +1,129 @@
 <template>
-  <div v-if="gameState" class="flex-1 flex flex-col w-full max-w-6xl mx-auto h-full p-4 gap-8">
-    
-    <!-- Top Bar -->
-    <div class="flex justify-between items-center bg-slate-800 p-4 rounded-2xl shadow-lg border border-slate-700">
+  <div v-if="gameState" class="flex-1 flex flex-col w-full max-w-6xl mx-auto gap-6">
+    <!-- Status Bar -->
+    <div class="surface-card px-5 py-3.5 flex flex-wrap justify-between items-center gap-3">
       <div class="flex items-center gap-4">
-        <span class="px-3 py-1 bg-slate-900 rounded-lg text-slate-400 font-mono text-sm">Room: {{ gameState.roomId }}</span>
-        <span class="px-3 py-1 bg-amber-900/30 text-amber-500 rounded-lg font-bold text-sm" v-if="gameState.status === 'waiting'">Waiting to start...</span>
-        <span class="px-3 py-1 bg-green-900/30 text-green-500 rounded-lg font-bold text-sm" v-else-if="gameState.status === 'playing'">In Progress</span>
+        <span class="font-mono-num text-xs font-semibold text-[var(--text-secondary)]">
+          ROOM {{ gameState.roomId }}
+        </span>
+        <span class="text-xs font-semibold text-[var(--accent)]" v-if="gameState.status === 'waiting'">
+          대기 중 · 플레이어 입장 기다리는 중
+        </span>
+        <span class="text-xs font-semibold text-[var(--success)]" v-else-if="gameState.status === 'playing'">
+          게임 진행 중
+        </span>
       </div>
-      
-      <div v-if="gameState.status === 'waiting' && isHost" class="flex gap-2">
-        <button @click="startGame(gameState.roomId)" class="px-6 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl font-bold shadow-lg">Start Game</button>
+
+      <div v-if="gameState.status === 'waiting' && isHost">
+        <button
+          type="button"
+          @click="startGame(gameState.roomId)"
+          class="h-10 px-5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-xl font-semibold text-sm cursor-pointer transition-colors"
+        >
+          게임 시작하기
+        </button>
       </div>
     </div>
 
     <!-- Opponents Area -->
-    <div class="flex justify-center gap-8 min-h-[120px]">
-      <div 
-        v-for="p in opponents" 
+    <div class="flex justify-center flex-wrap gap-4 min-h-[104px]">
+      <div
+        v-for="p in opponents"
         :key="p.id"
-        class="flex flex-col items-center gap-2 p-4 rounded-2xl transition-all"
-        :class="isPlayerTurn(p.id) ? 'bg-slate-800 ring-2 ring-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.3)]' : 'opacity-70'"
+        class="flex flex-col items-center gap-1.5 px-5 py-3.5 rounded-2xl border bg-[var(--bg-elevated)] transition-all min-w-[116px]"
+        :class="isPlayerTurn(p.id) ? 'border-[var(--accent)] shadow-[0_0_0_2px_var(--accent-soft)]' : 'border-[var(--border-hairline)] opacity-75'"
       >
         <div class="relative">
-          <div class="w-16 h-16 rounded-full bg-slate-700 flex items-center justify-center font-bold text-2xl border-4" :class="isPlayerTurn(p.id) ? 'border-amber-500' : 'border-slate-600'">
+          <div
+            class="w-12 h-12 rounded-full bg-[var(--bg-subtle)] flex items-center justify-center font-display font-bold text-lg border-2"
+            :class="isPlayerTurn(p.id) ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border-hairline)] text-[var(--text-primary)]'"
+          >
             {{ p.name.charAt(0).toUpperCase() }}
           </div>
-          <div v-if="p.hand.length === 1" class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-black px-2 py-1 rounded-full animate-bounce">
-            ONE CARD
-          </div>
+          <span
+            v-if="p.hand.length === 1"
+            class="absolute -top-1.5 -right-2 bg-[var(--joycon-coral)] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md"
+          >
+            1장
+          </span>
         </div>
-        <span class="font-bold text-sm">{{ p.name }}</span>
-        <span class="text-xs text-slate-400 font-mono">{{ p.hand.length }} cards</span>
+        <span class="font-semibold text-xs text-[var(--text-primary)]">{{ p.name }}</span>
+        <span class="font-mono-num text-[11px] text-[var(--text-muted)]">{{ p.hand.length }}장</span>
       </div>
     </div>
 
-    <!-- Center Arena -->
-    <div class="flex-1 flex flex-col items-center justify-center relative">
-      <div v-if="gameState.lastMessage" class="absolute top-0 text-center px-6 py-2 bg-slate-800/80 rounded-full font-bold text-amber-300 animate-pulse border border-amber-900/50 backdrop-blur-sm z-50">
-        {{ gameState.lastMessage }}
-      </div>
-
-      <div class="flex items-center gap-16 mt-8">
-        <!-- Deck to Draw -->
-        <div class="relative cursor-pointer hover:-translate-y-2 transition-transform" @click="handleDraw">
-          <PlayingCard :is-back="true" />
-          <div class="absolute -top-4 -right-4 w-8 h-8 bg-slate-800 rounded-full flex items-center justify-center text-xs font-bold text-slate-400 border border-slate-600">
-            {{ gameState.deck.length }}
-          </div>
-          <div v-if="gameState.attackStack > 0" class="absolute -bottom-6 w-full text-center text-red-500 font-black animate-pulse whitespace-nowrap">
-            DRAW {{ gameState.attackStack }}
-          </div>
+    <!-- Center Switch Table -->
+    <div class="switch-console-frame flex-1">
+      <div class="joycon-rail joycon-left" aria-hidden="true"></div>
+      <div class="p-6 sm:p-10 flex flex-col items-center justify-center relative min-h-[260px]">
+        <div
+          v-if="gameState.lastMessage"
+          class="mb-6 text-center px-4 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-hairline)] font-semibold text-sm text-[var(--text-primary)]"
+        >
+          {{ gameState.lastMessage }}
         </div>
 
-        <!-- Discard Pile -->
-        <div class="relative">
-          <PlayingCard 
-            v-if="topCard"
-            :card="topCard" 
-          />
-          <div v-else class="w-24 h-36 border-2 border-dashed border-slate-600 rounded-xl flex items-center justify-center text-slate-500 text-sm font-bold">
-            Empty
+        <div class="flex items-center gap-12 sm:gap-16">
+          <!-- Deck to Draw -->
+          <div class="relative cursor-pointer hover:-translate-y-1.5 transition-transform" @click="handleDraw">
+            <PlayingCard :is-back="true" />
+            <div class="absolute -top-3 -right-3 w-8 h-8 bg-[var(--bg-elevated)] rounded-full flex items-center justify-center font-mono-num text-xs font-bold text-[var(--text-primary)] border border-[var(--border-strong)] shadow-sm">
+              {{ gameState.deck.length }}
+            </div>
+            <div v-if="gameState.attackStack > 0" class="absolute -bottom-7 w-full text-center font-mono-num text-xs text-[var(--danger)] font-bold whitespace-nowrap">
+              공격 +{{ gameState.attackStack }}장
+            </div>
           </div>
 
-          <!-- Current Suit Indicator (if 7 changed it) -->
-          <div class="absolute -bottom-8 w-full text-center">
-            <span v-if="gameState.currentSuit" class="px-3 py-1 bg-slate-800 rounded-full text-sm font-bold shadow-md inline-flex items-center gap-2">
-              Suit: 
-              <span :class="['H','D'].includes(gameState.currentSuit) ? 'text-red-500' : 'text-slate-300'">
-                {{ getSuitIcon(gameState.currentSuit) }}
+          <!-- Discard Pile -->
+          <div class="relative">
+            <PlayingCard v-if="topCard" :card="topCard" />
+            <div v-else class="w-24 h-36 border-2 border-dashed border-[var(--border-strong)] rounded-xl flex items-center justify-center text-[var(--text-muted)] text-xs font-semibold">
+              Empty
+            </div>
+
+            <div class="mt-3 text-center">
+              <span v-if="gameState.currentSuit" class="text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+                현재 무늬:
+                <span class="text-base" :class="['H','D'].includes(gameState.currentSuit) ? 'text-rose-500' : 'text-[var(--text-primary)]'">
+                  {{ getSuitIcon(gameState.currentSuit) }}
+                </span>
               </span>
-            </span>
+            </div>
           </div>
         </div>
       </div>
+      <div class="joycon-rail joycon-right" aria-hidden="true"></div>
     </div>
 
     <!-- Player Hand Area -->
-    <div class="flex flex-col items-center bg-slate-800/50 p-6 rounded-3xl border border-slate-700 relative mt-8">
-      
-      <div class="absolute -top-5 px-6 py-2 rounded-full font-black text-sm tracking-widest uppercase transition-all"
-           :class="isMyTurn ? 'bg-amber-500 text-slate-900 shadow-[0_0_15px_rgba(245,158,11,0.5)]' : 'bg-slate-700 text-slate-400'">
-        {{ isMyTurn ? 'Your Turn' : 'Waiting...' }}
+    <div class="surface-card p-5 sm:p-6 relative">
+      <div class="flex items-center justify-between mb-4">
+        <span
+          class="font-display font-bold text-sm"
+          :class="isMyTurn ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'"
+        >
+          {{ isMyTurn ? '내 차례입니다 · 낼 카드를 선택하거나 덱에서 뽑으세요' : '상대방의 차례를 기다리는 중...' }}
+        </span>
+        <span class="font-mono-num text-xs text-[var(--text-muted)]">보유 카드 {{ myPlayer?.hand.length || 0 }}장</span>
       </div>
 
-      <div v-if="showSuitPicker" class="absolute -top-24 bg-slate-800 p-4 rounded-2xl shadow-2xl flex gap-4 border border-amber-500 z-50">
-        <button @click="selectSuit('S')" class="text-3xl hover:scale-125 transition-transform text-slate-300">♠</button>
-        <button @click="selectSuit('C')" class="text-3xl hover:scale-125 transition-transform text-slate-300">♣</button>
-        <button @click="selectSuit('H')" class="text-3xl hover:scale-125 transition-transform text-red-500">♥</button>
-        <button @click="selectSuit('D')" class="text-3xl hover:scale-125 transition-transform text-red-500">♦</button>
+      <!-- Suit Picker Popover -->
+      <div
+        v-if="showSuitPicker"
+        class="mb-4 p-3 rounded-xl bg-[var(--bg-input)] border border-[var(--accent)] flex items-center justify-center gap-4"
+      >
+        <span class="text-xs font-semibold text-[var(--text-secondary)]">변경할 무늬 선택:</span>
+        <button type="button" @click="selectSuit('S')" class="text-2xl hover:scale-125 transition-transform text-[var(--text-primary)] cursor-pointer">♠</button>
+        <button type="button" @click="selectSuit('C')" class="text-2xl hover:scale-125 transition-transform text-[var(--text-primary)] cursor-pointer">♣</button>
+        <button type="button" @click="selectSuit('H')" class="text-2xl hover:scale-125 transition-transform text-rose-500 cursor-pointer">♥</button>
+        <button type="button" @click="selectSuit('D')" class="text-2xl hover:scale-125 transition-transform text-rose-500 cursor-pointer">♦</button>
       </div>
 
-      <div class="flex flex-wrap justify-center gap-2 mt-4 min-h-[144px]">
+      <div class="flex flex-wrap justify-center gap-2.5 min-h-[144px]">
         <TransitionGroup name="hand">
-          <PlayingCard 
-            v-for="card in myPlayer?.hand" 
+          <PlayingCard
+            v-for="card in myPlayer?.hand"
             :key="card.id"
             :card="card"
             :is-playable="isMyTurn && isValidPlay(card)"
@@ -145,15 +174,13 @@ const getSuitIcon = (suit: string) => {
 const isValidPlay = (card: Card) => {
   if (!gameState.value || !topCard.value) return false
   const top = topCard.value
-  
+
   if (gameState.value.attackStack > 0) {
-    // Attack defense logic
     if (card.rank === '3' && top.rank === '2' && card.suit === top.suit) return true
     if (card.rank === '2' || card.rank === 'A' || card.suit === 'J') return true
     return false
   }
-  
-  // Normal play
+
   if (card.suit === 'J') return true
   if (card.suit === gameState.value.currentSuit) return true
   if (card.rank === top.rank) return true
@@ -189,14 +216,14 @@ const handleDraw = () => {
 <style scoped>
 .hand-enter-active,
 .hand-leave-active {
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .hand-enter-from {
   opacity: 0;
-  transform: translateY(50px) scale(0.8);
+  transform: translateY(36px) scale(0.86);
 }
 .hand-leave-to {
   opacity: 0;
-  transform: translateY(-150px) scale(0.5);
+  transform: translateY(-90px) scale(0.6);
 }
 </style>

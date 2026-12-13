@@ -4,10 +4,10 @@
     :class="mainClass"
     @click="is_show_champion_info = !is_show_champion_info"
   >
-    <td class="p-2" v-if="is_show_index">{{ guess_data.index + 1 }}</td>
-    <td class="p-2 pr-0 w-10 sm:w-12">
+    <td class="p-3 font-mono-num text-xs text-[var(--text-muted)]" v-if="is_show_index">{{ guess_data.index + 1 }}</td>
+    <td class="p-3 pr-0 w-10 sm:w-12">
       <img
-        class="w-8 h-8 sm:w-10 sm:h-10 rounded shadow-sm object-cover flex-shrink-0"
+        class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover flex-shrink-0 border border-[var(--border-hairline)]"
         :alt="state.translateChampionName(guess_data.name, false) || guess_data.name"
         v-lazy="{
           src: championImageUrl,
@@ -15,30 +15,28 @@
         }"
       />
     </td>
-    <td class="p-2">
+    <td class="p-3 font-semibold text-[var(--text-primary)]">
       {{ state.translateChampionName(guess_data.name, false) || guess_data.name }}
     </td>
     <td
-      class="p-2"
+      class="p-3 font-mono-num text-xs font-semibold"
       :style="{
         color: similarityColor(guess_data.rank),
       }"
     >
       {{ (guess_data.similarity * 100).toFixed(3) }}%
     </td>
-    <td class="hidden sm:table-cell p-2 text-xs font-mono text-gray-600 dark:text-slate-400 whitespace-nowrap">
-      <span v-if="guess_data.formula_detail" class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-700/60 text-[11px]">
+    <td class="hidden sm:table-cell p-3 text-xs font-mono-num text-[var(--text-muted)] whitespace-nowrap">
+      <span v-if="guess_data.formula_detail">
         {{ guess_data.formula_detail }}
       </span>
-      <span v-else-if="guess_data.category_score !== undefined" class="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-700/60 text-[11px]">
+      <span v-else-if="guess_data.category_score !== undefined">
         {{ $t('guess-result-breakdown-tooltip', { category: guess_data.category_score.toFixed(1), stat: guess_data.stat_score.toFixed(1) }) }}
       </span>
-      <span v-else class="text-gray-400 text-[11px]">
-        -
-      </span>
+      <span v-else>-</span>
     </td>
     <td
-      class="p-2"
+      class="p-3 font-mono-num text-xs font-semibold"
       :style="{
         background:
           'linear-gradient(to left, transparent ' +
@@ -54,7 +52,7 @@
     </td>
   </tr>
   <tr v-if="is_show_champion_info">
-    <td class="p-2" :colspan="is_show_index ? 6 : 5">
+    <td class="p-3 bg-[var(--bg-elevated)]" :colspan="is_show_index ? 6 : 5">
       <ChampionInfo v-if="champion" :champion="champion" :formula_detail="guess_data.formula_detail"></ChampionInfo>
     </td>
   </tr>
@@ -71,7 +69,7 @@ const props = defineProps<{
 const is_show_champion_info = ref(false)
 
 const mainClass = computed(() => {
-  const klass = "cursor-pointer"
+  const klass = "cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
   const attrs = useAttrs()
   return attrs.class ? `${attrs.class} ${klass}` : klass
 })
@@ -107,7 +105,7 @@ const championImageUrl = computed(() => {
 const championCount = computed(() => state.api_data.champions?.length || 1)
 
 function similarityColor(rank: number): string {
-  const relative_rank = 1 - Math.pow(1 - rank / championCount.value, 5) // easeOutQuint
+  const relative_rank = 1 - Math.pow(1 - rank / championCount.value, 5)
   if (colorMode.value === "dark") {
     return `rgb(203, ${213 * relative_rank}, ${225 * relative_rank})`
   }

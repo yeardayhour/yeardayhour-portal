@@ -114,6 +114,49 @@ app.delete('/api/guestbook/:id', (req, res) => {
 });
 
 // ==========================================
+// 1.5 Portal Hub Live Presence API (/api/presence)
+// ==========================================
+const PRESENCE_TTL_MS = 45_000;
+const activeSessions = new Map();
+
+function prunePresence(now = Date.now()) {
+  for (const [sid, ts] of activeSessions.entries()) {
+    if (now - ts > PRESENCE_TTL_MS) {
+      activeSessions.delete(sid);
+    }
+  }
+}
+
+app.get('/api/presence', (_req, res) => {
+  prunePresence();
+  res.json({ activeCount: activeSessions.size });
+});
+
+app.post('/api/presence', (req, res) => {
+  const { sessionId } = req.body || {};
+  const now = Date.now();
+  prunePresence(now);
+  if (typeof sessionId === 'string' && sessionId.trim().length > 0 && sessionId.length <= 64 && activeSessions.size < 10000) {
+    activeSessions.set(sessionId.trim(), now);
+  }
+  res.json({ activeCount: activeSessions.size });
+});
+
+app.post('/api/presence/leave', (req, res) => {
+  let sessionId = req.body?.sessionId;
+  if (!sessionId && typeof req.body === 'string') {
+    try {
+      sessionId = JSON.parse(req.body).sessionId;
+    } catch (_e) {}
+  }
+  if (typeof sessionId === 'string') {
+    activeSessions.delete(sessionId.trim());
+  }
+  prunePresence();
+  res.json({ activeCount: activeSessions.size });
+});
+
+// ==========================================
 // 2. LoLSearch API (/lolsearch/api/*)
 // ==========================================
 const ASIA_REGION = 'https://asia.api.riotgames.com';
