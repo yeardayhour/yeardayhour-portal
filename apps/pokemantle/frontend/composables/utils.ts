@@ -51,14 +51,16 @@ export const getLocale = (): string => {
       "accept-language",
     ])["accept-language"]
     if (accept_language !== undefined) {
-      lang = parser.pick(Object.keys(fluentBundles), accept_language, {
-        loose: true,
-      })
+      lang =
+        parser.pick(Object.keys(fluentBundles), accept_language, {
+          loose: true,
+        }) || "en"
     } else {
       lang = "en"
     }
   }
-  return lang.split("-")[0]
+  const cleanLang = (lang || "en").split("-")[0]
+  return isValidFluentLocale(cleanLang) ? cleanLang : "en"
 }
 
 export const utf8ToB64 = (str: string): string => {
