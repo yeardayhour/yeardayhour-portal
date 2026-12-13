@@ -8,6 +8,8 @@ import { fileURLToPath } from 'url';
 import axios from 'axios';
 import { Server as SocketIOServer } from 'socket.io';
 import { registerStrikeSockets } from './apps/strike/server/server.js';
+import { createPortalApiRouter } from './apps/portal-hub/backend/portalRoutes.js';
+import { createDropRouter } from './apps/drop/router.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,133 +30,13 @@ app.use(cors());
 app.use(express.json());
 
 // ==========================================
-// 1. Portal Hub Guestbook API (/api/guestbook)
+// 1. Portal Hub API (/api/guestbook, /api/presence, /api/services/status, /api/minecraft)
 // ==========================================
-function getKSTDateString() {
-  const kstNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-  const yyyy = kstNow.getFullYear();
-  const mm = String(kstNow.getMonth() + 1).padStart(2, '0');
-  const dd = String(kstNow.getDate()).padStart(2, '0');
-  const hh = String(kstNow.getHours()).padStart(2, '0');
-  const min = String(kstNow.getMinutes()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
-}
-
-function readGuestbookData() {
-  try {
-    if (!fs.existsSync(GUESTBOOK_FILE)) {
-      fs.writeFileSync(GUESTBOOK_FILE, JSON.stringify([]));
-      return [];
-    }
-    return JSON.parse(fs.readFileSync(GUESTBOOK_FILE, 'utf-8'));
-  } catch (e) {
-    console.error('Error reading guestbook file:', e);
-    return [];
-  }
-}
-
-function writeGuestbookData(data) {
-  try {
-    fs.writeFileSync(GUESTBOOK_FILE, JSON.stringify(data, null, 2), 'utf-8');
-  } catch (e) {
-    console.error('Error writing guestbook file:', e);
-  }
-}
-
-app.get('/api/guestbook', (_req, res) => {
-  const entries = readGuestbookData();
-  const safeEntries = entries.map(({ password, ...rest }) => rest);
-  res.json({ success: true, entries: safeEntries });
-});
-
-app.post('/api/guestbook', (req, res) => {
-  const { nickname, password, message } = req.body;
-  if (!nickname || !password || !message) {
-    return res.status(400).json({ error: '모든 필드를 입력해 주세요.' });
-  }
-
-  const entries = readGuestbookData();
-  const dateStr = getKSTDateString();
-  const newEntry = {
-    id: Date.now(),
-    nickname: nickname.trim(),
-    password: password.trim(),
-    message: message.trim(),
-    date: dateStr,
-  };
-
-  entries.unshift(newEntry);
-  writeGuestbookData(entries);
-
-  const safeEntries = entries.map(({ password: _pw, ...rest }) => rest);
-  res.json({ success: true, entries: safeEntries });
-});
-
-app.delete('/api/guestbook/:id', (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const { password } = req.body;
-  if (!password) {
-    return res.status(400).json({ error: '비밀번호를 입력해 주세요.' });
-  }
-
-  const entries = readGuestbookData();
-  const targetIdx = entries.findIndex((e) => e.id === id);
-  if (targetIdx === -1) {
-    return res.status(404).json({ error: '해당 방명록 항목을 찾을 수 없습니다.' });
-  }
-  if (entries[targetIdx].password.trim() !== password.trim()) {
-    return res.status(401).json({ error: '비밀번호가 일치하지 않습니다.' });
-  }
-
-  entries.splice(targetIdx, 1);
-  writeGuestbookData(entries);
-
-  const safeEntries = entries.map(({ password: _pw, ...rest }) => rest);
-  res.json({ success: true, entries: safeEntries });
-});
-
-// ==========================================
-// 1.5 Portal Hub Live Presence API (/api/presence)
-// ==========================================
-const PRESENCE_TTL_MS = 45_000;
-const activeSessions = new Map();
-
-function prunePresence(now = Date.now()) {
-  for (const [sid, ts] of activeSessions.entries()) {
-    if (now - ts > PRESENCE_TTL_MS) {
-      activeSessions.delete(sid);
-    }
-  }
-}
-
-app.get('/api/presence', (_req, res) => {
-  prunePresence();
-  res.json({ activeCount: activeSessions.size });
-});
-
-app.post('/api/presence', (req, res) => {
-  const { sessionId } = req.body || {};
-  const now = Date.now();
-  prunePresence(now);
-  if (typeof sessionId === 'string' && sessionId.trim().length > 0 && sessionId.length <= 64 && activeSessions.size < 10000) {
-    activeSessions.set(sessionId.trim(), now);
-  }
-  res.json({ activeCount: activeSessions.size });
-});
-
-app.post('/api/presence/leave', (req, res) => {
-  let sessionId = req.body?.sessionId;
-  if (!sessionId && typeof req.body === 'string') {
-    try {
-      sessionId = JSON.parse(req.body).sessionId;
-    } catch (_e) {}
-  }
-  if (typeof sessionId === 'string') {
-    activeSessions.delete(sessionId.trim());
-  }
-  prunePresence();
-  res.json({ activeCount: activeSessions.size });
-});
+app.use(createPortalApiRouter({
+  dataFile: GUESTBOOK_FILE,
+  isDocker: false,
+  localPort: PORT,
+}));
 
 // ==========================================
 // 2. LoLSearch API (/lolsearch/api/*)
@@ -319,6 +201,15 @@ app.use('/lolsearch', express.static(LOLSEARCH_FRONTEND));
 app.get('/lolsearch/*', (_req, res) => {
   res.sendFile(path.join(LOLSEARCH_FRONTEND, 'index.html'));
 });
+
+app.get('/drop', (req, res, next) => {
+  if (req.originalUrl.split('?')[0] === '/drop') return res.redirect(301, '/drop/');
+  return next();
+});
+app.use('/drop', createDropRouter({
+  dataDir: path.join(__dirname, 'apps/drop/data'),
+  publicDir: path.join(__dirname, 'apps/drop/public'),
+}));
 
 app.use('/backend', (_req, res) => res.status(404).end());
 app.use(express.static(PORTAL_ROOT));

@@ -1,0 +1,411 @@
+import express from 'express';
+import fs from 'fs';
+import net from 'net';
+import crypto from 'crypto';
+
+const ALLOWED_REACTIONS = ['👍', '❤️', '🎮'];
+const PRESENCE_TTL_MS = 45_000;
+const STATUS_CACHE_MS = 15_000;
+const MC_CACHE_MS = 20_000;
+
+function getKSTDateString() {
+  const kstNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+  const yyyy = kstNow.getFullYear();
+  const mm = String(kstNow.getMonth() + 1).padStart(2, '0');
+  const dd = String(kstNow.getDate()).padStart(2, '0');
+  const hh = String(kstNow.getHours()).padStart(2, '0');
+  const min = String(kstNow.getMinutes()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+function verifyPassword(password, stored) {
+  if (typeof stored !== 'string' || typeof password !== 'string') return false;
+  if (stored.startsWith('scrypt:')) {
+    const parts = stored.split(':');
+    if (parts.length !== 3) return false;
+    const [, salt, expectedHex] = parts;
+    const derivedBuf = crypto.scryptSync(password, salt, 64);
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    if (derivedBuf.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(derivedBuf, expectedBuf);
+  }
+  // Legacy plaintext compatibility for existing guestbook.json records
+  const a = Buffer.from(stored.trim(), 'utf-8');
+  const b = Buffer.from(password.trim(), 'utf-8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+// Minecraft VarInt helpers & SLP Ping
+function writeVarInt(value) {
+  const bytes = [];
+  let v = value >>> 0;
+  while (true) {
+    if ((v & ~0x7f) === 0) {
+      bytes.push(v);
+      break;
+    }
+    bytes.push((v & 0x7f) | 0x80);
+    v >>>= 7;
+  }
+  return Buffer.from(bytes);
+}
+
+function readVarInt(buffer, offset = 0) {
+  let numRead = 0;
+  let result = 0;
+  while (offset + numRead < buffer.length) {
+    const read = buffer[offset + numRead];
+    result |= (read & 0x7f) << (7 * numRead);
+    numRead += 1;
+    if (numRead > 5) return null;
+    if ((read & 0x80) === 0) {
+      return { value: result, length: numRead };
+    }
+  }
+  return null;
+}
+
+function extractMotd(desc) {
+  if (!desc) return '';
+  if (typeof desc === 'string') return desc.replace(/§[0-9a-fk-or]/gi, '').trim();
+  let text = typeof desc.text === 'string' ? desc.text : '';
+  if (Array.isArray(desc.extra)) {
+    text += desc.extra.map((part) => extractMotd(part)).join('');
+  }
+  return text.replace(/§[0-9a-fk-or]/gi, '').trim();
+}
+
+function pingMinecraftServer(host, port, timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      try { socket.destroy(); } catch (_e) {}
+      resolve(result);
+    };
+
+    const socket = net.createConnection({ host, port });
+    socket.setTimeout(timeoutMs);
+
+    let chunks = Buffer.alloc(0);
+
+    socket.on('connect', () => {
+      const hostBuf = Buffer.from(host, 'utf8');
+      const portBuf = Buffer.alloc(2);
+      portBuf.writeUInt16BE(port, 0);
+
+      const handshakeData = Buffer.concat([
+        writeVarInt(0x00),
+        writeVarInt(765),
+        writeVarInt(hostBuf.length),
+        hostBuf,
+        portBuf,
+        writeVarInt(1),
+      ]);
+      const handshakePacket = Buffer.concat([writeVarInt(handshakeData.length), handshakeData]);
+      const statusRequest = Buffer.from([0x01, 0x00]);
+      socket.write(Buffer.concat([handshakePacket, statusRequest]));
+    });
+
+    socket.on('data', (chunk) => {
+      chunks = Buffer.concat([chunks, chunk]);
+      const totalLen = readVarInt(chunks, 0);
+      if (!totalLen) return;
+      const packetStart = totalLen.length;
+      if (chunks.length < packetStart + totalLen.value) return;
+
+      const packetId = readVarInt(chunks, packetStart);
+      if (!packetId || packetId.value !== 0x00) {
+        return finish({ online: false, host, port });
+      }
+      const strLen = readVarInt(chunks, packetStart + packetId.length);
+      if (!strLen) {
+        return finish({ online: false, host, port });
+      }
+      const jsonStart = packetStart + packetId.length + strLen.length;
+      if (chunks.length < jsonStart + strLen.value) return;
+
+      try {
+        const jsonStr = chunks.subarray(jsonStart, jsonStart + strLen.value).toString('utf8');
+        const info = JSON.parse(jsonStr);
+        const samplePlayers = Array.isArray(info.players?.sample)
+          ? info.players.sample.map((p) => p?.name).filter(Boolean).slice(0, 8)
+          : [];
+        finish({
+          online: true,
+          host,
+          port,
+          playersOnline: Number(info.players?.online ?? 0),
+          playersMax: Number(info.players?.max ?? 0),
+          version: info.version?.name || '',
+          samplePlayers,
+          motd: extractMotd(info.description),
+          latencyMs: Date.now() - started,
+        });
+      } catch (_err) {
+        finish({ online: false, host, port });
+      }
+    });
+
+    socket.on('timeout', () => finish({ online: false, host, port }));
+    socket.on('error', () => finish({ online: false, host, port }));
+    socket.on('close', () => finish({ online: false, host, port }));
+  });
+}
+
+async function probeHttpService(url, timeoutMs = 1800) {
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { method: 'GET', signal: controller.signal, redirect: 'manual' });
+    const ok = res.status >= 200 && res.status < 500;
+    return {
+      status: ok ? 'online' : 'offline',
+      latencyMs: Date.now() - started,
+    };
+  } catch (_err) {
+    return { status: 'offline', latencyMs: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3000 }) {
+  const router = express.Router();
+  router.use(express.json({ limit: '64kb' }));
+
+  function readGuestbookData() {
+    try {
+      if (!fs.existsSync(dataFile)) {
+        fs.writeFileSync(dataFile, JSON.stringify([]), 'utf-8');
+        return [];
+      }
+      const raw = fs.readFileSync(dataFile, 'utf-8');
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.error('[Portal API] Error reading guestbook file:', e);
+      return [];
+    }
+  }
+
+  function writeGuestbookData(data) {
+    try {
+      fs.writeFileSync(dataFile, JSON.stringify(data, null, 2), 'utf-8');
+    } catch (e) {
+      console.error('[Portal API] Error writing guestbook file:', e);
+    }
+  }
+
+  function sanitizeEntries(entries) {
+    return entries.map(({ password: _pw, ...rest }) => ({
+      ...rest,
+      reactions: rest.reactions || {},
+    }));
+  }
+
+  // 1. Guestbook API (/api/guestbook)
+  router.get('/api/guestbook', (_req, res) => {
+    const entries = readGuestbookData();
+    res.json({ success: true, entries: sanitizeEntries(entries) });
+  });
+
+  router.post('/api/guestbook', (req, res) => {
+    const { nickname, password, message } = req.body || {};
+    if (
+      typeof nickname !== 'string' ||
+      typeof password !== 'string' ||
+      typeof message !== 'string' ||
+      !nickname.trim() ||
+      !password.trim() ||
+      !message.trim()
+    ) {
+      return res.status(400).json({ error: '모든 필드를 입력해 주세요.' });
+    }
+
+    const entries = readGuestbookData();
+    const dateStr = getKSTDateString();
+
+    const newEntry = {
+      id: Date.now(),
+      nickname: nickname.trim().slice(0, 20),
+      password: hashPassword(password.trim().slice(0, 32)),
+      message: message.trim().slice(0, 200),
+      date: dateStr,
+      reactions: {},
+    };
+
+    entries.unshift(newEntry);
+    writeGuestbookData(entries);
+
+    return res.json({ success: true, entries: sanitizeEntries(entries) });
+  });
+
+  router.post('/api/guestbook/:id/react', (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const emoji = req.body?.emoji;
+    if (!ALLOWED_REACTIONS.includes(emoji)) {
+      return res.status(400).json({ error: '지원하지 않는 반응입니다.' });
+    }
+
+    const entries = readGuestbookData();
+    const target = entries.find((e) => e.id === id);
+    if (!target) {
+      return res.status(404).json({ error: '해당 방명록 항목을 찾을 수 없습니다.' });
+    }
+
+    if (!target.reactions || typeof target.reactions !== 'object') {
+      target.reactions = {};
+    }
+    const curr = Number(target.reactions[emoji] || 0);
+    target.reactions[emoji] = Math.min(curr + 1, 9999);
+    writeGuestbookData(entries);
+
+    return res.json({ success: true, entries: sanitizeEntries(entries) });
+  });
+
+  router.delete('/api/guestbook/:id', (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const { password } = req.body || {};
+
+    if (typeof password !== 'string' || !password.trim()) {
+      return res.status(400).json({ error: '비밀번호를 입력해 주세요.' });
+    }
+
+    const entries = readGuestbookData();
+    const targetIdx = entries.findIndex((e) => e.id === id);
+    if (targetIdx === -1) {
+      return res.status(404).json({ error: '해당 방명록 항목을 찾을 수 없습니다.' });
+    }
+
+    if (!verifyPassword(password.trim(), entries[targetIdx].password)) {
+      return res.status(401).json({ error: '비밀번호가 일치하지 않습니다.' });
+    }
+
+    entries.splice(targetIdx, 1);
+    writeGuestbookData(entries);
+
+    return res.json({ success: true, entries: sanitizeEntries(entries) });
+  });
+
+  // 2. Live Presence API (/api/presence)
+  const activeSessions = new Map();
+  function prunePresence(now = Date.now()) {
+    for (const [sid, ts] of activeSessions.entries()) {
+      if (now - ts > PRESENCE_TTL_MS) {
+        activeSessions.delete(sid);
+      }
+    }
+  }
+
+  router.get('/api/presence', (_req, res) => {
+    prunePresence();
+    res.json({ activeCount: activeSessions.size });
+  });
+
+  router.post('/api/presence', (req, res) => {
+    const { sessionId } = req.body || {};
+    const now = Date.now();
+    prunePresence(now);
+    if (typeof sessionId === 'string' && sessionId.trim().length > 0 && sessionId.length <= 64 && activeSessions.size < 10000) {
+      activeSessions.set(sessionId.trim(), now);
+    }
+    res.json({ activeCount: activeSessions.size });
+  });
+
+  router.post('/api/presence/leave', (req, res) => {
+    let sessionId = req.body?.sessionId;
+    if (!sessionId && typeof req.body === 'string') {
+      try {
+        sessionId = JSON.parse(req.body).sessionId;
+      } catch (_e) {}
+    }
+    if (typeof sessionId === 'string') {
+      activeSessions.delete(sessionId.trim());
+    }
+    prunePresence();
+    res.json({ activeCount: activeSessions.size });
+  });
+
+  // 3. Service Live Health Probe (/api/services/status)
+  let statusCache = null;
+  let statusCacheAt = 0;
+
+  function getProbeTargets() {
+    if (isDocker) {
+      return {
+        champdle: 'http://champdle-web:80/champdle/',
+        pokemantle: 'http://pokemantle-web:80/pokemantle/',
+        strike: 'http://strike:80/strike/',
+        onecard: 'http://onecard:80/onecard/',
+        youtubesynk: 'http://youtubesynk:80/youtubesynk/',
+        lolsearch: 'http://lolsearch:80/',
+        kakaolol: 'http://kakaolol:80/',
+        'fastapi-lab': 'http://fastapi-lab:80/',
+        drop: 'http://drop:80/api/health',
+      };
+    }
+    const base = `http://127.0.0.1:${localPort}`;
+    return {
+      strike: `${base}/strike/`,
+      onecard: `${base}/onecard/`,
+      lolsearch: `${base}/lolsearch/`,
+      drop: `${base}/drop/api/health`,
+    };
+  }
+
+  router.get('/api/services/status', async (_req, res) => {
+    const now = Date.now();
+    if (statusCache && now - statusCacheAt < STATUS_CACHE_MS) {
+      return res.json(statusCache);
+    }
+
+    const targets = getProbeTargets();
+    const entries = await Promise.all(
+      Object.entries(targets).map(async ([id, url]) => [id, await probeHttpService(url)])
+    );
+
+    const services = Object.fromEntries(entries);
+    if (!isDocker) {
+      // External Python/Nuxt containers only run in Docker Compose on OCI
+      for (const id of ['champdle', 'pokemantle', 'youtubesynk', 'kakaolol', 'fastapi-lab']) {
+        if (!services[id]) {
+          services[id] = { status: 'standby', latencyMs: null };
+        }
+      }
+    }
+
+    statusCache = { updatedAt: now, services };
+    statusCacheAt = now;
+    return res.json(statusCache);
+  });
+
+  // 4. Minecraft Server Live Status (/api/minecraft)
+  let mcCache = null;
+  let mcCacheAt = 0;
+  const mcHost = process.env.MC_HOST || 'yeardayhour.duckdns.org';
+  const mcPort = Number(process.env.MC_PORT || 25565);
+
+  router.get('/api/minecraft', async (_req, res) => {
+    const now = Date.now();
+    if (mcCache && now - mcCacheAt < MC_CACHE_MS) {
+      return res.json(mcCache);
+    }
+    const result = await pingMinecraftServer(mcHost, mcPort, 1800);
+    mcCache = { ...result, updatedAt: now };
+    mcCacheAt = now;
+    return res.json(mcCache);
+  });
+
+  return router;
+}

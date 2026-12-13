@@ -108,6 +108,19 @@ services:
         aliases:
           - youtubesynk
 
+  drop:
+    build: ./apps/drop
+    container_name: drop
+    restart: unless-stopped
+    volumes:
+      - ./apps/drop/data:/app/data
+    environment:
+      - DROP_DATA_DIR=/app/data
+    networks:
+      portal_net:
+        aliases:
+          - drop
+
   champdle-api:
     build: ./apps/champdle/backend
     container_name: champdle-api

@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "yeardayhour · Personal Portal",
+  "short_name": "yeardayhour",
+  "description": "웹 게임, 워치파티, 임시 드롭 및 개인 자동화 도구를 한곳에서 바로 여는 개인 런처 포털",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0071e3",
+  "background_color": "#f5f5f7",
+  "icons": [
+    {
+      "src": "/icons/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

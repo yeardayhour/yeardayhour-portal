@@ -22,6 +22,7 @@ champdle_records.json
 apps/kakaolol/config.json
 apps/kakaolol/data/
 apps/couple/data/
+apps/drop/data/
 .well-known/
 
 # Heavy static sprite/image blobs (mounted externally on OCI)

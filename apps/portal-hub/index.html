@@ -4,10 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>yeardayhour · Personal Portal</title>
-  <meta name="description" content="yeardayhour.duckdns.org 개인 웹 게임, 워치파티, 자동화 도구 런처 포털 및 방명록">
+  <meta name="description" content="yeardayhour.duckdns.org 개인 웹 게임, 워치파티, 임시 드롭 및 자동화 도구 런처 포털">
   <meta property="og:title" content="yeardayhour · Personal Portal">
-  <meta property="og:description" content="웹 게임, 워치파티, 전적 검색 및 자동화 도구를 한곳에서 바로 여는 개인 런처 포털">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%230071E3%22/><path d=%22M30 50h40M50 30v40%22 stroke=%22white%22 stroke-width=%2210%22 stroke-linecap=%22round%22/></svg>">
+  <meta property="og:description" content="웹 게임, 워치파티, 임시 드롭, 전적 검색 및 자동화 도구를 한곳에서 바로 여는 개인 런처 포털">
+  <meta name="theme-color" content="#0071e3">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="yeardayhour">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -21,9 +28,11 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=13.0">
+  <link rel="stylesheet" href="styles.css?v=15.0">
 </head>
 <body>
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+
   <!-- Top Bar (Strict 3-Zone Contract) -->
   <header class="topbar">
     <div class="topbar-inner">
@@ -50,11 +59,17 @@
     <!-- Hero & Workspace Controls -->
     <section class="hero-section" aria-labelledby="hero-heading">
       <div class="hero-copy">
-        <h1 id="hero-heading" class="hero-title">yeardayhour.duckdns.org</h1>
-        <p class="hero-subtitle" id="hero-subtitle">하나의 공간에서 바로 여는 웹 게임, 워치파티, 그리고 개인 자동화 도구들</p>
+        <h1 id="hero-heading" class="hero-title">yeardayhour</h1>
+        <p class="hero-subtitle" id="hero-subtitle">yeardayhour.duckdns.org · 친구들과 바로 여는 웹 게임, 워치파티, 그리고 실시간 도구들</p>
       </div>
 
-      <div class="workspace-controls" aria-label="접속자, 시간 및 테마 제어">
+      <div class="workspace-controls" aria-label="서버 상태, 시간 및 테마 제어">
+        <button id="mc-status-btn" type="button" class="clock-readout mc-status-btn" title="클릭하여 마인크래프트 서버 주소 복사">
+          <span id="mc-status-dot" class="live-dot is-checking" aria-hidden="true"></span>
+          <span class="clock-zone">MC</span>
+          <span id="mc-status-text" class="clock-digits">확인 중</span>
+        </button>
+
         <div class="clock-readout" aria-label="현재 접속자 수">
           <svg class="readout-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -85,6 +100,15 @@
           </span>
           <span id="theme-label" class="theme-switch-label">라이트</span>
         </button>
+
+        <button id="pwa-install-btn" type="button" class="install-app-btn" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>앱 설치</span>
+        </button>
       </div>
     </section>
 
@@ -93,15 +117,15 @@
       <div class="section-toolbar">
         <div class="section-title-group">
           <h2 id="catalog-heading" class="section-title">서비스</h2>
-          <span id="service-count-text" class="section-count">8개</span>
+          <span id="service-count-text" class="section-count">9개</span>
+          <span id="health-summary-text" class="section-health-summary"></span>
         </div>
 
         <div class="catalog-controls">
-          <!-- Segmented Category Filter -->
+          <!-- Segmented Category Filter (Watch Party merged into 도구) -->
           <div class="segmented-control" role="tablist" aria-label="서비스 카테고리 필터">
             <button type="button" class="segment-btn is-active" data-filter="all" role="tab" aria-selected="true">전체</button>
             <button type="button" class="segment-btn" data-filter="game" role="tab" aria-selected="false">게임</button>
-            <button type="button" class="segment-btn" data-filter="media" role="tab" aria-selected="false">워치파티</button>
             <button type="button" class="segment-btn" data-filter="tool" role="tab" aria-selected="false">도구</button>
           </div>
 
@@ -144,13 +168,23 @@
       </div>
 
       <div id="services-console-frame" class="switch-console-frame">
-        <div class="joycon-rail joycon-left" aria-hidden="true"></div>
+        <div class="joycon-rail joycon-left" aria-hidden="true">
+          <span class="joycon-detail joycon-minus"></span>
+          <span class="joycon-detail joycon-stick"></span>
+        </div>
         <div class="switch-screen">
           <div id="services-list" class="bento-grid">
             <!-- Rendered dynamically via script.js -->
           </div>
+          <div class="console-dock-bar">
+            <span class="dock-tip">핀 아이콘을 눌러 자주 쓰는 서비스를 상단에 고정할 수 있습니다</span>
+            <span class="dock-keys">← → 이동 · Enter 실행 · / 검색</span>
+          </div>
         </div>
-        <div class="joycon-rail joycon-right" aria-hidden="true"></div>
+        <div class="joycon-rail joycon-right" aria-hidden="true">
+          <span class="joycon-detail joycon-plus"></span>
+          <span class="joycon-detail joycon-stick"></span>
+        </div>
       </div>
     </section>
 
@@ -167,7 +201,7 @@
         <!-- Composer Card -->
         <form id="guestbook-form" class="composer-card">
           <h3 class="composer-heading">메시지 남기기</h3>
-          <p class="composer-caption">삭제 시 사용할 비밀번호를 함께 입력해 주세요.</p>
+          <p class="composer-caption">삭제 비밀번호는 서버에 안전하게 암호화(해시)되어 저장됩니다.</p>
 
           <div class="composer-row">
             <label class="field-label">
@@ -176,7 +210,7 @@
             </label>
             <label class="field-label">
               <span>비밀번호</span>
-              <input type="password" id="gb-password" placeholder="삭제용 비밀번호" required autocomplete="off" maxlength="20">
+              <input type="password" id="gb-password" placeholder="삭제용 비밀번호" required autocomplete="off" maxlength="32">
             </label>
           </div>
 
@@ -209,7 +243,7 @@
     </footer>
   </main>
 
-  <!-- Apple-Style Password Delete Modal (Replaces window.prompt) -->
+  <!-- Apple-Style Password Delete Modal -->
   <div id="delete-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
     <div class="modal-sheet">
       <div class="modal-header">
@@ -223,7 +257,7 @@
       </div>
       <p id="delete-modal-desc" class="modal-desc">작성할 때 설정한 비밀번호를 입력해 주세요.</p>
       <form id="delete-modal-form" class="modal-form">
-        <input type="password" id="delete-modal-password" placeholder="비밀번호 입력" required autocomplete="off" maxlength="20">
+        <input type="password" id="delete-modal-password" placeholder="비밀번호 입력" required autocomplete="off" maxlength="32">
         <p id="delete-modal-error" class="modal-error" hidden></p>
         <div class="modal-actions">
           <button type="button" id="delete-modal-cancel" class="secondary-btn">취소</button>
@@ -233,10 +267,36 @@
     </div>
   </div>
 
+  <!-- iOS Safari PWA Install Guide Modal -->
+  <div id="ios-install-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="ios-install-title" class="modal-title">iPhone / iPad 홈 화면에 추가</h3>
+        <button type="button" id="ios-install-close" class="modal-close-btn" aria-label="닫기">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="modal-desc">1. Safari 하단의 <strong>공유(내보내기)</strong> 버튼을 누르세요.</p>
+      <p class="modal-desc">2. 아래로 스크롤해 <strong>홈 화면에 추가</strong>를 선택하면 앱처럼 바로 열 수 있습니다.</p>
+      <div class="modal-actions">
+        <button type="button" id="ios-install-ok" class="secondary-btn">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline Indicator -->
+  <div id="offline-banner" class="offline-banner" hidden role="status">
+    <span class="live-dot is-offline" aria-hidden="true"></span>
+    <span>오프라인 상태 · 캐시된 포털 화면을 표시 중입니다</span>
+  </div>
+
   <!-- Apple-Style Dynamic Toast -->
   <div id="toast-banner" class="toast-banner" role="status" aria-live="polite" hidden></div>
 
-  <script src="config.js?v=4.0"></script>
-  <script src="script.js?v=14.0"></script>
+  <script src="config.js?v=5.0"></script>
+  <script src="script.js?v=15.0"></script>
 </body>
 </html>
