@@ -215,24 +215,6 @@ services:
         aliases:
           - pokemantle-img
 
-  talkrelay:
-    build:
-      context: ./apps/talkrelay
-    container_name: talkrelay
-    restart: unless-stopped
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - BRIDGE_ACCESS_TOKEN=${TALKRELAY_BRIDGE_TOKEN}
-      - APP_URL=https://yeardayhour.duckdns.org/talkrelay
-    volumes:
-      - ./data/talkrelay:/app/data
-    networks:
-      portal_net:
-        aliases:
-          - talkrelay
-
 networks:
   portal_net:
     name: portal_net
