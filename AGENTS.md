@@ -32,6 +32,7 @@
 | `apps/youtubesynk` | `/youtubesynk/`<br>`/youtubesynk/ws` | `youtubesynk:80` | Python FastAPI + WS | 유튜브 동시 시청 |
 | `apps/champdle` | `/champdle/`<br>`/champdle/api/`<br>`/champdle/sprites/` | `champdle-web:80`<br>`champdle-api:80`<br>`champdle-img:80` | Nuxt 3 + FastAPI + Nginx | 대용량 `images/`는 OCI 외부 마운트 |
 | `apps/pokemantle` | `/pokemantle/`<br>`/pokemantle/api/`<br>`/pokemantle/sprites/` | `pokemantle-web:80`<br>`pokemantle-api:80`<br>`pokemantle-img:80` | Nuxt 3 + FastAPI + Nginx | 대용량 `images/`(3.1GB)는 OCI 외부 마운트 |
+| `apps/talkrelay` | `/talkrelay/` | `talkrelay:3000` | Node 22 + SQLite | `vite.config.ts` `base: './'` 및 상대 경로 `fetch('api/...')` 필수 |
 
 ---
 
@@ -74,4 +75,5 @@ done
 - `apps/portal-hub/backend/guestbook.json`
 - `apps/fastapi-lab/board_data.json`
 - `apps/champdle/data/champdle_records.json`
+- `data/talkrelay/talkrelay.db` 및 루트 `.env` (`GEMINI_API_KEY`, `TALKRELAY_BRIDGE_TOKEN`)
 - `/etc/letsencrypt/live/yeardayhour.duckdns.org/` (SSL 인증서)
