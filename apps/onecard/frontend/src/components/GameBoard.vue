@@ -26,16 +26,16 @@
     </div>
 
     <!-- Opponents Area -->
-    <div class="flex justify-center flex-wrap gap-4 min-h-[104px]">
+    <div class="flex justify-center flex-wrap gap-2 sm:gap-4 min-h-[82px] sm:min-h-[104px]">
       <div
         v-for="p in opponents"
         :key="p.id"
-        class="flex flex-col items-center gap-1.5 px-5 py-3.5 rounded-2xl border bg-[var(--bg-elevated)] transition-all min-w-[116px]"
+        class="flex flex-col items-center gap-1 px-3.5 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl border bg-[var(--bg-elevated)] transition-all min-w-[88px] sm:min-w-[116px]"
         :class="isPlayerTurn(p.id) ? 'border-[var(--accent)] shadow-[0_0_0_2px_var(--accent-soft)]' : 'border-[var(--border-hairline)] opacity-75'"
       >
         <div class="relative">
           <div
-            class="w-12 h-12 rounded-full bg-[var(--bg-subtle)] flex items-center justify-center font-display font-bold text-lg border-2"
+            class="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-[var(--bg-subtle)] flex items-center justify-center font-display font-bold text-sm sm:text-lg border-2"
             :class="isPlayerTurn(p.id) ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border-hairline)] text-[var(--text-primary)]'"
           >
             {{ p.name.charAt(0).toUpperCase() }}
@@ -47,7 +47,7 @@
             1장
           </span>
         </div>
-        <span class="font-semibold text-xs text-[var(--text-primary)]">{{ p.name }}</span>
+        <span class="font-semibold text-xs text-[var(--text-primary)] truncate max-w-[76px] sm:max-w-none">{{ p.name }}</span>
         <span class="font-mono-num text-[11px] text-[var(--text-muted)]">{{ p.hand.length }}장</span>
       </div>
     </div>
@@ -55,15 +55,15 @@
     <!-- Center Switch Table -->
     <div class="switch-console-frame flex-1">
       <div class="joycon-rail joycon-left" aria-hidden="true"></div>
-      <div class="p-6 sm:p-10 flex flex-col items-center justify-center relative min-h-[260px]">
+      <div class="p-4 sm:p-10 flex flex-col items-center justify-center relative min-h-[210px] sm:min-h-[260px]">
         <div
           v-if="gameState.lastMessage"
-          class="mb-6 text-center px-4 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-hairline)] font-semibold text-sm text-[var(--text-primary)]"
+          class="mb-4 sm:mb-6 text-center px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-hairline)] font-semibold text-xs sm:text-sm text-[var(--text-primary)]"
         >
           {{ gameState.lastMessage }}
         </div>
 
-        <div class="flex items-center gap-12 sm:gap-16">
+        <div class="flex items-center gap-6 sm:gap-16">
           <!-- Deck to Draw -->
           <div class="relative cursor-pointer hover:-translate-y-1.5 transition-transform" @click="handleDraw">
             <PlayingCard :is-back="true" />
@@ -120,7 +120,7 @@
         <button type="button" @click="selectSuit('D')" class="text-2xl hover:scale-125 transition-transform text-rose-500 cursor-pointer">♦</button>
       </div>
 
-      <div class="flex flex-wrap justify-center gap-2.5 min-h-[144px]">
+      <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible justify-start sm:justify-center gap-2 sm:gap-2.5 min-h-[144px] pb-2 sm:pb-0 snap-x">
         <TransitionGroup name="hand">
           <PlayingCard
             v-for="card in myPlayer?.hand"
@@ -128,7 +128,7 @@
             :card="card"
             :is-playable="isMyTurn && isValidPlay(card)"
             @play="handlePlay"
-            class="hover:z-10"
+            class="hover:z-10 shrink-0 snap-center"
           />
         </TransitionGroup>
       </div>

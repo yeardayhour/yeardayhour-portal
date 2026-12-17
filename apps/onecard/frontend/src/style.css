@@ -29,8 +29,8 @@
   --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.05);
   --shadow-hover: 0 10px 26px rgba(15, 23, 42, 0.09);
 
-  --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-display: 'Outfit', 'Pretendard Variable', 'Pretendard', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Pretendard Variable', 'Pretendard', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -62,6 +62,7 @@
   --shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
+html,
 body {
   margin: 0;
   font-family: var(--font-body);
@@ -71,6 +72,16 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.2s var(--ease-settle), color 0.2s var(--ease-settle);
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+@media (max-width: 640px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
 }
 
 [data-theme="dark"] body {

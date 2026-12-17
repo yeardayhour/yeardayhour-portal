@@ -20,8 +20,8 @@
   --success: #059669;
   --danger: #d92d20;
   --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.045);
-  --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  --font-display: 'Outfit', 'Pretendard Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  --font-body: 'Pretendard Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
@@ -58,6 +58,10 @@ body {
   color: var(--text-primary);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
 }
 
 /* Topbar */
@@ -376,8 +380,16 @@ input:checked + .slider:before { transform: translateX(20px); }
 .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
 
 @media (max-width: 768px) {
+  .topbar-inner { padding: 0 14px; gap: 12px; }
+  .container { padding: 20px 14px 48px; }
   .dashboard-grid { grid-template-columns: 1fr; }
   .switch-console-frame { grid-template-columns: 6px minmax(0, 1fr) 6px; border-radius: 20px; }
+  .joycon-rail { width: 6px; }
   .switch-screen { padding: 14px; }
-  .topbar-nav { display: none; }
+  .topbar-nav, .theme-switch-label { display: none; }
+  .theme-switch { padding: 0 6px; }
+  .summoner-item { flex-wrap: wrap; }
+  .summoner-name-input { flex: 1 1 140px; }
+  .tag-input-wrap { flex: 1 1 96px; max-width: none; }
+  input[type="text"], input[type="time"], select, .form-input { font-size: 16px; }
 }

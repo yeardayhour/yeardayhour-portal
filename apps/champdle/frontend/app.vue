@@ -73,6 +73,11 @@ useHead({
     { name: "og:description", content: fluent.format("og-description") },
   ],
   link: [
+    { rel: "preconnect", href: "https://cdn.jsdelivr.net", crossorigin: "" },
+    {
+      rel: "stylesheet",
+      href: "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
+    },
     { rel: "preconnect", href: "https://fonts.googleapis.com" },
     { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" },
     {

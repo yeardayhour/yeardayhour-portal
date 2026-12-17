@@ -1,252 +1,353 @@
 <template>
-  <div class="arena-3d-wrapper w-full max-w-[310px] sm:max-w-[420px] lg:max-w-[460px] aspect-square relative flex items-center justify-center mx-auto">
+  <div class="w-full max-w-[560px] mx-auto flex flex-col items-center gap-2">
+    <!-- Main 3D WebGL Arena Stage (Zero backdrop-filter over canvas) -->
     <div
-      class="arena-bowl relative w-full h-full rounded-full flex items-center justify-center overflow-hidden"
-      :class="{ 'arena-impact-shake': isShaking }"
+      class="arena-stage relative w-full aspect-[5/4] sm:aspect-[4/3] max-h-[52dvh] sm:max-h-[540px] rounded-3xl overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-card)]"
     >
-      <!-- Concentric Pit Rings -->
-      <div class="arena-felt absolute inset-[6%] rounded-full pointer-events-none"></div>
-      <div class="arena-ring-inner absolute inset-[22%] rounded-full pointer-events-none"></div>
+      <!-- WebGL Mount Container -->
+      <div
+        v-if="!webglFailed"
+        ref="canvasContainer"
+        class="w-full h-full cursor-grab active:cursor-grabbing"
+        aria-label="Strike 3D 실시간 물리 주사위 투기장"
+      ></div>
 
-      <!-- Empty Arena Prompt -->
-      <div v-if="dice.length === 0" class="relative z-10 text-center select-none px-6">
-        <p class="font-mono-num text-[11px] font-semibold tracking-widest uppercase text-slate-400 mb-1">
+      <!-- Software/Missing WebGL Graceful Fallback -->
+      <div
+        v-else
+        class="w-full h-full flex flex-wrap items-center justify-center gap-3 p-6 bg-slate-900 text-white"
+      >
+        <div
+          v-for="die in dice"
+          :key="die.id"
+          class="w-14 h-14 rounded-2xl flex items-center justify-center font-display font-extrabold text-xl border-2 shadow"
+          :class="die.face === 'X' ? 'bg-rose-500 text-white border-rose-300' : 'bg-white text-slate-900 border-slate-200'"
+        >
+          {{ die.face }}
+        </div>
+      </div>
+
+      <!-- Empty Arena Center Prompt (pointer-events-none, no backdrop-filter) -->
+      <div
+        v-if="dice.length === 0 && !isRolling"
+        class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6"
+      >
+        <p class="font-mono-num text-[11px] font-semibold tracking-widest uppercase text-slate-300/80 mb-1">
           ARENA EMPTY
         </p>
-        <div class="font-display text-rose-400 font-extrabold text-2xl sm:text-4xl tracking-tight">
+        <div class="font-display text-rose-400 font-extrabold text-3xl sm:text-4xl tracking-tight drop-shadow">
           ALL IN
         </div>
-        <p class="text-slate-300 text-xs sm:text-sm mt-1.5 leading-snug">
-          남은 주사위를 모두 투기장에 던지세요
+        <p class="text-slate-200/90 text-xs sm:text-sm mt-1">
+          {{ canAim ? '아레나를 드래그해 던지거나 아래 버튼을 누르세요' : '남은 주사위를 모두 던져야 합니다' }}
         </p>
       </div>
 
-      <!-- Floating Result Callout -->
+      <!-- Floating Match / Destroy Callout (no backdrop-blur over canvas) -->
       <Transition name="float-score">
         <div
           v-if="floatingMsg"
-          class="font-display absolute top-[14%] z-30 pointer-events-none font-extrabold text-xl sm:text-3xl tracking-tight px-3 py-1 rounded-xl bg-black/55 backdrop-blur-sm border border-amber-400/35 text-amber-300 shadow-lg"
+          class="font-display absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none font-extrabold text-lg sm:text-2xl tracking-tight px-3.5 py-1 rounded-xl bg-slate-950/90 border border-amber-400/50 text-amber-300 shadow-lg whitespace-nowrap"
         >
           {{ floatingMsg }}
         </div>
       </Transition>
 
-      <!-- Arena Dice Grid -->
-      <div class="arena-dice-container relative z-10 flex flex-wrap items-center justify-center gap-3 sm:gap-5 max-w-[82%] max-h-[78%] p-2">
-        <TransitionGroup name="die-bounce">
-          <Die3D
-            v-for="item in diceWithOffset"
-            :key="item.id"
-            :face="item.face"
-            :is-rolling="isRolling && item.isNew"
-            :is-bumped="item.isBumped"
-            :is-matched="item.isMatched || matchedFaces.includes(item.face)"
-            :is-destroyed="item.isDestroyed"
-            :rotation-offset="item.offset"
-            :size="computedDieSize"
-          />
-        </TransitionGroup>
+      <!-- Live Physics Collision / Flip Telemetry Badge -->
+      <Transition name="float-score">
+        <div
+          v-if="liveFlipBanner && !floatingMsg"
+          class="font-mono-num absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none font-bold text-xs sm:text-sm px-3 py-1 rounded-lg bg-slate-950/90 border border-sky-400/50 text-sky-300 shadow whitespace-nowrap"
+        >
+          {{ liveFlipBanner }}
+        </div>
+      </Transition>
+
+      <!-- Top-left Aim Hint when it's player's turn -->
+      <div
+        v-if="canAim && !isRolling && dice.length > 0"
+        class="absolute top-2.5 left-3 z-10 pointer-events-none text-[11px] font-semibold text-white/85 drop-shadow"
+      >
+        드래그해 방향 조준 · 놓으면 투척
       </div>
 
-      <!-- Subtle Arena Count Caption (Unboxed Metadata) -->
+      <!-- Live Dice Face Strip at bottom edge (unboxed opaque badges) -->
       <div
-        v-if="dice.length > 0"
-        class="absolute bottom-3.5 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 font-mono-num text-[11px] font-semibold text-slate-300/90 pointer-events-none whitespace-nowrap"
+        v-if="displayFaces.length > 0"
+        class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-950/85 border border-white/10 max-w-[92%] overflow-hidden"
       >
-        투기장 {{ dice.length }}개
-        <span v-if="distinctNumberCount > 0" aria-hidden="true"> · </span>
-        <span v-if="distinctNumberCount > 0">매칭 확률 {{ Math.round((distinctNumberCount / 6) * 100) }}%</span>
+        <span
+          v-for="item in displayFaces"
+          :key="item.id"
+          class="w-6 h-6 rounded-md font-mono-num text-xs font-extrabold flex items-center justify-center shrink-0 transition-transform"
+          :class="
+            item.face === 'X'
+              ? 'bg-rose-600 text-white'
+              : matchedFaces.includes(item.face)
+                ? 'bg-amber-400 text-slate-950 scale-110'
+                : item.isBumped
+                  ? 'bg-sky-400 text-slate-950 scale-105'
+                  : 'bg-white/95 text-slate-900'
+          "
+        >
+          {{ item.face === 'X' ? '✕' : item.face }}
+        </span>
       </div>
+    </div>
+
+    <!-- Unboxed Arena Probability Caption Below Canvas -->
+    <div class="flex items-center justify-center gap-2 font-mono-num text-[11px] font-semibold text-[var(--text-muted)]">
+      <span>투기장 {{ displayFaces.length }}개</span>
+      <template v-if="distinctNumberCount > 0">
+        <span aria-hidden="true">·</span>
+        <span class="text-[var(--accent)]">매칭 확률 {{ Math.round((distinctNumberCount / 6) * 100) }}%</span>
+      </template>
+      <template v-if="strikeImpact">
+        <span aria-hidden="true">·</span>
+        <span>실시간 3D 충돌 ON</span>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import Die3D from './Die3D.vue'
-import type { ArenaDie, DieFace } from '../composables/useGame'
+import { StrikeArenaScene } from '../engine/StrikeArenaScene'
+import { startLiveThrowSimulation, type ActiveThrowSimulation } from '../engine/physicsWorld'
+import { useSound } from '../composables/useSound'
+import type { ArenaDie, DieFace, ThrowAnimationPayload } from '../composables/useGame'
 
 const props = withDefaults(
   defineProps<{
     dice: ArenaDie[]
     isRolling?: boolean
+    canAim?: boolean
+    isAllIn?: boolean
+    strikeImpact?: boolean
+    isDark?: boolean
     matchedFaces?: DieFace[]
     floatingMsg?: string
+    throwAnimation?: ThrowAnimationPayload | null
   }>(),
   {
     isRolling: false,
+    canAim: false,
+    isAllIn: false,
+    strikeImpact: true,
+    isDark: false,
     matchedFaces: () => [],
-    floatingMsg: ''
+    floatingMsg: '',
+    throwAnimation: null
   }
 )
 
-const isShaking = ref(false)
-const viewportWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1024)
+const emit = defineEmits<{
+  (e: 'throw-gesture', aimAngle: number, power: number): void
+  (e: 'aim-change', aimAngle: number, power: number): void
+}>()
 
-const onResize = () => {
-  viewportWidth.value = window.innerWidth
+const sound = useSound()
+const canvasContainer = ref<HTMLElement | null>(null)
+const webglFailed = ref(false)
+const liveFlipBanner = ref('')
+const liveTrackedFaces = ref<Array<{ id: string; face: DieFace; isBumped: boolean }>>([])
+
+let sceneInstance: StrikeArenaScene | null = null
+let activeSim: ActiveThrowSimulation | null = null
+let simRafId: number | null = null
+let lastSimTs = 0
+let flipBannerTimer: number | undefined
+
+const showFlipBanner = (msg: string) => {
+  liveFlipBanner.value = msg
+  if (flipBannerTimer) window.clearTimeout(flipBannerTimer)
+  flipBannerTimer = window.setTimeout(() => {
+    liveFlipBanner.value = ''
+  }, 1400)
 }
 
-onMounted(() => {
-  window.addEventListener('resize', onResize, { passive: true })
-})
-onUnmounted(() => {
-  window.removeEventListener('resize', onResize)
-})
-
-watch(
-  () => props.dice.length,
-  (newCount, oldCount) => {
-    if (newCount > oldCount) {
-      isShaking.value = true
-      window.setTimeout(() => {
-        isShaking.value = false
-      }, 340)
+const stopActiveSimulation = (snapSettled?: ArenaDie[]) => {
+  if (simRafId !== null) {
+    cancelAnimationFrame(simRafId)
+    simRafId = null
+  }
+  activeSim = null
+  liveTrackedFaces.value = []
+  if (sceneInstance) {
+    sceneInstance.setSimulationActive(false)
+    if (snapSettled) {
+      sceneInstance.syncArenaDice(snapSettled, true)
     }
   }
-)
+}
 
-watch(
-  () => props.dice.some((d) => d.isBumped),
-  (bumped) => {
-    if (bumped) {
-      isShaking.value = true
-      window.setTimeout(() => {
-        isShaking.value = false
-      }, 360)
+const runThrowSimulation = (payload: ThrowAnimationPayload) => {
+  if (!sceneInstance || webglFailed.value) return
+  stopActiveSimulation()
+
+  sceneInstance.setSimulationActive(true)
+  liveTrackedFaces.value = [
+    ...payload.existingPoses.map((p) => ({ id: p.id, face: p.prevFace, isBumped: false })),
+    ...payload.launchStates.map((l) => ({ id: l.id, face: '?' as unknown as DieFace, isBumped: false }))
+  ]
+
+  let clackCooldown = 0
+  activeSim = startLiveThrowSimulation({
+    existingPoses: payload.existingPoses,
+    launchStates: payload.launchStates,
+    strikeImpact: payload.strikeImpact,
+    onCollide: (impactSpeed, pos, isDieVsDie) => {
+      sceneInstance?.triggerImpactWave(pos, impactSpeed / 5.2, isDieVsDie)
+      const now = performance.now()
+      if (now - clackCooldown > 42) {
+        clackCooldown = now
+        sound.playClack(impactSpeed, isDieVsDie)
+      }
+    },
+    onFaceFlip: (_dieId, prevFace, nextFace, pos) => {
+      // Only show collision flip alert if an existing die bumped or mid-bounce dramatic change
+      const existingMatch = payload.existingPoses.find((ex) => ex.id === _dieId)
+      if (existingMatch && prevFace !== nextFace) {
+        showFlipBanner(`충돌 굴절! [${prevFace}] → [${nextFace}]`)
+        sceneInstance?.triggerImpactWave(pos, 1.35, true)
+      }
     }
-  }
-)
+  })
 
-const computedDieSize = computed(() => {
-  const isSmallScreen = viewportWidth.value < 640
-  const count = props.dice.length
-  if (isSmallScreen) {
-    if (count >= 9) return 40
-    if (count >= 6) return 46
-    return 52
+  lastSimTs = performance.now()
+  const stepLoop = (now: number) => {
+    if (!activeSim || !sceneInstance) return
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastSimTs) / 1000))
+    lastSimTs = now
+
+    const done = activeSim.step(dt)
+    const tracked = activeSim.getTracked()
+
+    sceneInstance.applyPhysicsFrame(
+      tracked.map((t) => ({
+        id: t.id,
+        pos: { x: t.body.position.x, y: t.body.position.y, z: t.body.position.z },
+        quat: {
+          x: t.body.quaternion.x,
+          y: t.body.quaternion.y,
+          z: t.body.quaternion.z,
+          w: t.body.quaternion.w
+        },
+        liveFace: t.currentLiveFace
+      }))
+    )
+
+    liveTrackedFaces.value = tracked.map((t) => ({
+      id: t.id,
+      face: t.currentLiveFace,
+      isBumped: Boolean(!t.isNew && t.prevFace !== null && t.currentLiveFace !== t.prevFace)
+    }))
+
+    if (done) {
+      stopActiveSimulation(payload.settledDice)
+      return
+    }
+    simRafId = requestAnimationFrame(stepLoop)
   }
-  if (count >= 10) return 48
-  if (count >= 6) return 56
-  return 62
+
+  simRafId = requestAnimationFrame(stepLoop)
+}
+
+const displayFaces = computed(() => {
+  if (liveTrackedFaces.value.length > 0) {
+    return liveTrackedFaces.value
+  }
+  return props.dice.map((d) => ({
+    id: d.id,
+    face: d.face,
+    isBumped: Boolean(d.isBumped)
+  }))
 })
 
 const distinctNumberCount = computed(() => {
-  return new Set(props.dice.map((d) => d.face).filter((f) => f !== 'X')).size
+  return new Set(displayFaces.value.map((d) => d.face).filter((f) => f !== 'X')).size
 })
 
-function hashString(str: string): number {
-  let hash = 0
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash * 31 + str.charCodeAt(i)) | 0
+onMounted(() => {
+  if (!canvasContainer.value) {
+    webglFailed.value = true
+    return
   }
-  return Math.abs(hash)
-}
-
-const diceWithOffset = computed(() => {
-  return props.dice.map((die) => {
-    const h = hashString(die.id)
-    const rx = (h % 16) - 8
-    const ry = ((h >> 4) % 16) - 8
-    const rz = ((h >> 8) % 24) - 12
-    return {
-      ...die,
-      offset: { x: rx, y: ry, z: rz }
-    }
-  })
+  try {
+    sceneInstance = new StrikeArenaScene(canvasContainer.value, props.isDark, {
+      onThrowGesture: (aimAngle, power) => {
+        emit('throw-gesture', aimAngle, power)
+      },
+      onAimChange: (aimAngle, power) => {
+        emit('aim-change', aimAngle, power)
+      },
+      onContextLost: () => {
+        webglFailed.value = true
+        stopActiveSimulation()
+      }
+    })
+    sceneInstance.setAimState(props.canAim && !props.isRolling, props.isAllIn)
+    sceneInstance.syncArenaDice(props.dice, true)
+  } catch (_e) {
+    webglFailed.value = true
+  }
 })
+
+onUnmounted(() => {
+  if (flipBannerTimer) window.clearTimeout(flipBannerTimer)
+  stopActiveSimulation()
+  sceneInstance?.dispose()
+  sceneInstance = null
+})
+
+watch(
+  () => props.isDark,
+  (dark) => {
+    sceneInstance?.setTheme(dark)
+  }
+)
+
+watch(
+  () => [props.canAim, props.isRolling, props.isAllIn] as const,
+  ([canAim, isRolling, isAllIn]) => {
+    sceneInstance?.setAimState(canAim && !isRolling, isAllIn)
+  }
+)
+
+watch(
+  () => props.throwAnimation?.seq,
+  (seq) => {
+    if (seq && props.throwAnimation) {
+      runThrowSimulation(props.throwAnimation)
+    }
+  }
+)
+
+watch(
+  () => props.dice,
+  (newDice) => {
+    if (!sceneInstance || activeSim) return
+    sceneInstance.syncArenaDice(newDice, false)
+  },
+  { deep: true }
+)
 </script>
 
 <style scoped>
-.arena-3d-wrapper {
-  perspective: 1100px;
-}
-
-.arena-bowl {
-  background: radial-gradient(circle at 50% 35%, #273244 0%, #141a24 68%, #0b0e14 100%);
-  border: 8px solid #1e293b;
-  box-shadow:
-    inset 0 10px 32px rgba(0, 0, 0, 0.78),
-    inset 0 -3px 12px rgba(255, 255, 255, 0.08),
-    0 14px 32px rgba(15, 23, 42, 0.22);
-}
-
-[data-theme='dark'] .arena-bowl {
-  border-color: #263144;
-  box-shadow:
-    inset 0 10px 36px rgba(0, 0, 0, 0.88),
-    inset 0 -2px 10px rgba(255, 255, 255, 0.06),
-    0 18px 40px rgba(0, 0, 0, 0.55);
-}
-
-.arena-felt {
-  background: radial-gradient(circle at 50% 45%, rgba(15, 81, 50, 0.42) 0%, rgba(13, 42, 34, 0.55) 70%, rgba(11, 13, 18, 0.82) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.arena-ring-inner {
-  border: 1px dashed rgba(255, 255, 255, 0.08);
-}
-
-.arena-impact-shake {
-  animation: bowlShake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-
-@keyframes bowlShake {
-  15%,
-  85% {
-    transform: translate3d(-2px, 1px, 0) rotate(-0.8deg);
-  }
-  30%,
-  70% {
-    transform: translate3d(3px, -1px, 0) rotate(0.9deg);
-  }
-  50% {
-    transform: translate3d(-3px, 0, 0) rotate(-1deg);
-  }
-}
-
-.die-bounce-enter-active {
-  transition: transform 0.48s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
-}
-.die-bounce-leave-active {
-  transition: transform 0.3s cubic-bezier(0.4, 0, 1, 1), opacity 0.25s ease;
-}
-.die-bounce-move {
-  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.die-bounce-enter-from {
-  opacity: 0;
-  transform: translateY(-70px) scale(1.35) rotate(160deg);
-}
-.die-bounce-leave-to {
-  opacity: 0;
-  transform: scale(0.3) translateY(20px);
+.arena-stage {
+  background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 75%, #070b14 100%);
 }
 
 .float-score-enter-active,
 .float-score-leave-active {
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
 }
 .float-score-enter-from {
   opacity: 0;
-  transform: translateY(14px) scale(0.88);
+  transform: translate(-50%, 10px) scale(0.9);
 }
 .float-score-leave-to {
   opacity: 0;
-  transform: translateY(-18px) scale(1.06);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .arena-impact-shake {
-    animation: none !important;
-  }
-  .die-bounce-enter-active,
-  .die-bounce-leave-active,
-  .die-bounce-move,
-  .float-score-enter-active,
-  .float-score-leave-active {
-    transition: none !important;
-  }
+  transform: translate(-50%, -10px) scale(1.04);
 }
 </style>

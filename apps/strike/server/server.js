@@ -3,6 +3,7 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { DIE_HALF, quaternionForFace, simulateServerThrow } from './physicsSim.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,7 +33,9 @@ function createArenaDie(face, opts = {}) {
     isNew: Boolean(opts.isNew),
     isBumped: Boolean(opts.isBumped),
     isMatched: false,
-    isDestroyed: false
+    isDestroyed: false,
+    pos: opts.pos || null,
+    quat: opts.quat || null
   };
 }
 
@@ -121,7 +124,13 @@ function setupRoundState(room) {
   while (initialFace === 'X') {
     initialFace = rollRandomDie();
   }
-  room.arenaDice = [createArenaDie(initialFace, { isNew: true })];
+  room.arenaDice = [
+    createArenaDie(initialFace, {
+      isNew: true,
+      pos: { x: 0, y: DIE_HALF + 0.01, z: 0 },
+      quat: quaternionForFace(initialFace, 0.35)
+    })
+  ];
   room.turnState = 'waiting_to_roll';
   room.message = `${room.players[0].name} 님의 순서입니다. 주사위를 굴리세요!`;
   pushLog(room, `라운드 시작 · 초기 주사위 [${initialFace}]`);
@@ -311,8 +320,8 @@ export function registerStrikeSockets(ioInstance) {
       ioInstance.to(roomCode).emit('returned_to_lobby', room);
     });
 
-    // Roll Die Action
-    socket.on('roll_action', ({ roomCode }) => {
+    // Roll Die Action (real cannon-es physics simulation)
+    socket.on('roll_action', ({ roomCode, aimAngle, power }) => {
       const room = rooms.get(roomCode);
       if (!room || room.status !== 'playing') return;
       if (room.turnState === 'rolling' || room.turnState === 'resolving') return;
@@ -328,54 +337,54 @@ export function registerStrikeSockets(ioInstance) {
       room.floatingMsg = '';
 
       const isAllIn = room.arenaDice.length === 0;
-      let bumpedFaceInfo = null;
+      const throwCount = isAllIn ? activePlayer.diceCount : 1;
+      activePlayer.diceCount = isAllIn ? 0 : activePlayer.diceCount - 1;
 
-      if (isAllIn) {
-        const count = activePlayer.diceCount;
-        activePlayer.diceCount = 0;
-        const newDice = Array.from({ length: count }).map(() =>
-          createArenaDie(rollRandomDie(), { isNew: true })
-        );
-        room.arenaDice.push(...newDice);
-        room.message = `${activePlayer.name} 님이 남은 주사위 ${count}개를 모두 투기장에 던졌습니다! (ALL IN)`;
-        pushLog(room, `🔥 ${activePlayer.name} ALL IN (${count}개 투척)`);
-      } else {
-        // Optional Strike Collision on existing dice
-        if (room.strikeImpact && room.arenaDice.length > 0) {
-          const impactChance = Math.min(0.55, 0.22 + room.arenaDice.length * 0.06);
-          if (Math.random() < impactChance) {
-            const targetIdx = Math.floor(Math.random() * room.arenaDice.length);
-            const targetDie = room.arenaDice[targetIdx];
-            const prevFace = targetDie.face;
-            const nextFace = rollRandomDie();
-            targetDie.face = nextFace;
-            targetDie.isBumped = true;
-            bumpedFaceInfo = { prevFace, nextFace };
-          }
-        }
-
-        activePlayer.diceCount--;
-        const rolledFace = rollRandomDie();
-        room.arenaDice.push(createArenaDie(rolledFace, { isNew: true }));
-
-        if (bumpedFaceInfo) {
-          room.message = `충돌! 기존 [${bumpedFaceInfo.prevFace}] → [${bumpedFaceInfo.nextFace}] 굴절 · 새 주사위 [${rolledFace}]`;
-          pushLog(room, `💥 ${activePlayer.name} 투척 [${rolledFace}] (충돌: ${bumpedFaceInfo.prevFace}→${bumpedFaceInfo.nextFace})`);
-        } else {
-          room.message = `${activePlayer.name} 님이 주사위 [${rolledFace}]을(를) 던졌습니다!`;
-          pushLog(room, `🎲 ${activePlayer.name} 투척 [${rolledFace}]`);
-        }
-      }
-
-      room.turnState = 'rolling';
-      ioInstance.to(roomCode).emit('dice_rolled', {
-        roomState: room,
-        isAllIn,
-        hasImpact: Boolean(bumpedFaceInfo)
+      const newDiceIds = Array.from({ length: throwCount }).map(() => {
+        dieSeq = (dieSeq + 1) % 1000000;
+        return `d-${Date.now().toString(36)}-${dieSeq}`;
       });
 
-      const rollDelay = isAllIn ? 1050 : 800;
-      scheduleRoomTimer(roomCode, () => evaluateServerArena(ioInstance, room, roomCode, activePlayer), rollDelay);
+      const resolvedAngle = Number.isFinite(Number(aimAngle))
+        ? Number(aimAngle)
+        : -Math.PI * 0.5 + (Math.random() - 0.5) * 0.45;
+      const resolvedPower = Number.isFinite(Number(power))
+        ? Math.max(0.35, Math.min(1.0, Number(power)))
+        : 0.72 + Math.random() * 0.18;
+      const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+
+      const sim = simulateServerThrow({
+        existingDice: room.arenaDice,
+        newDiceIds,
+        aimAngle: resolvedAngle,
+        power: resolvedPower,
+        strikeImpact: room.strikeImpact,
+        seed
+      });
+
+      room.arenaDice = sim.settledDice;
+      room.turnState = 'rolling';
+      room.message = isAllIn
+        ? `${activePlayer.name} 님이 남은 주사위 ${throwCount}개를 모두 던졌습니다! (ALL IN)`
+        : `${activePlayer.name} 님이 주사위를 투기장에 던졌습니다!`;
+
+      ioInstance.to(roomCode).emit('dice_rolled', {
+        roomState: room,
+        physics: {
+          launchStates: sim.launchStates,
+          existingPoses: sim.existingPoses,
+          strikeImpact: room.strikeImpact,
+          settleMs: sim.settleMs
+        },
+        isAllIn,
+        hasImpact: sim.bumpedEvents.length > 0
+      });
+
+      scheduleRoomTimer(
+        roomCode,
+        () => evaluateServerArena(ioInstance, room, roomCode, activePlayer, sim.bumpedEvents, isAllIn, throwCount),
+        sim.settleMs
+      );
     });
 
     // Pass Turn Action
@@ -520,8 +529,19 @@ function removePlayerFromRoom(ioInstance, socket, code, intentional) {
 }
 
 // Server Arena Evaluation Logic (2-phase: visual highlight -> commit)
-function evaluateServerArena(ioInstance, room, roomCode, activePlayer) {
+function evaluateServerArena(ioInstance, room, roomCode, activePlayer, bumpedEvents = [], isAllIn = false, throwCount = 1) {
   if (room.status !== 'playing') return;
+
+  const newFaces = room.arenaDice.filter((d) => d.isNew).map((d) => d.face);
+  if (isAllIn) {
+    pushLog(room, `🔥 ${activePlayer.name} ALL IN (${throwCount}개) → [${newFaces.join(', ')}]`);
+  } else if (bumpedEvents.length > 0) {
+    const first = bumpedEvents[0];
+    const bumpExtra = bumpedEvents.length > 1 ? ` 외 ${bumpedEvents.length - 1}건` : '';
+    pushLog(room, `💥 ${activePlayer.name} [${newFaces[0] ?? '?'}] · 충돌 ${first.prevFace}→${first.nextFace}${bumpExtra}`);
+  } else {
+    pushLog(room, `🎲 ${activePlayer.name} 투척 [${newFaces[0] ?? '?'}]`);
+  }
 
   cleanArenaFlags(room);
 

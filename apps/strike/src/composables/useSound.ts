@@ -109,10 +109,22 @@ export function useSound() {
     })
   }
 
+  const playClack = (impactSpeed = 3.5, isDieVsDie = false) => {
+    const intensity = Math.max(0.25, Math.min(1.0, impactSpeed / 9))
+    const baseFreq = isDieVsDie
+      ? 920 + Math.random() * 280
+      : 340 + Math.random() * 140
+    playTone(baseFreq, isDieVsDie ? 0.032 : 0.045, isDieVsDie ? 'triangle' : 'sine', 0.035 + intensity * 0.055, 0)
+    if (isDieVsDie) {
+      playTone(baseFreq * 1.48, 0.022, 'sine', 0.025 + intensity * 0.03, 0.006)
+    }
+  }
+
   return {
     isMuted,
     toggleMute,
     playDiceRoll,
+    playClack,
     playImpact,
     playXDestroy,
     playMatch,

@@ -532,12 +532,19 @@
             </Transition>
           </div>
 
-          <!-- 3D Arena Bowl -->
+          <!-- 3D Real-Time Physics Arena Bowl -->
           <Arena3D
             :dice="game.state.arenaDice"
             :is-rolling="game.state.turnState === 'rolling'"
+            :can-aim="game.isMyTurn.value && (game.state.turnState === 'waiting_to_roll' || game.state.turnState === 'can_pass_or_roll')"
+            :is-all-in="game.isAllIn.value"
+            :strike-impact="game.state.strikeImpact"
+            :is-dark="theme === 'dark'"
             :matched-faces="game.state.matchedFaces"
             :floating-msg="game.state.floatingMsg"
+            :throw-animation="game.activeThrowAnimation.value"
+            @throw-gesture="(angle, power) => game.rollAction({ aimAngle: angle, power })"
+            @aim-change="(angle, power) => game.setAimParams(angle, power)"
           />
 
           <!-- Desktop Quick Reactions & Recent Event Feed -->
@@ -576,7 +583,7 @@
             <div class="flex gap-2">
               <button
                 type="button"
-                @click="game.rollAction"
+                @click="game.rollAction()"
                 :disabled="isTurnBusy"
                 class="flex-1 h-12 px-4 rounded-2xl font-display font-bold text-sm text-white transition-transform active:scale-[0.98] disabled:opacity-50 cursor-pointer whitespace-nowrap shadow-sm"
                 :class="game.isAllIn.value ? 'bg-[var(--joycon-coral)]' : 'bg-[var(--accent)]'"
@@ -635,8 +642,8 @@
             :can-control="idx === game.state.currentPlayerIndex && game.isMyTurn.value"
             :game-state="game.state"
             :latest-emoji="latestEmojiFor(player.id)"
-            @roll="game.rollAction"
-            @pass="game.passTurn"
+            @roll="game.rollAction()"
+            @pass="game.passTurn()"
           />
 
           <p class="text-[11px] text-[var(--text-muted)] text-center pt-1">

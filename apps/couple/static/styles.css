@@ -28,8 +28,8 @@
   --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.05);
   --shadow-hover: 0 10px 26px rgba(15, 23, 42, 0.09);
 
-  --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-display: 'Outfit', 'Pretendard Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-body: 'Pretendard Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -77,6 +77,10 @@ body {
   word-break: keep-all;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.2s var(--ease-settle), color 0.2s var(--ease-settle);
+}
+
+button, input, select, textarea {
+  font-family: inherit;
 }
 
 [data-theme="dark"] body {
@@ -1193,13 +1197,24 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
 @media (max-width: 768px) {
   .topbar-inner { padding: 0 14px; }
-  .nav-divider, .brand-name { display: none; }
-  .nav-tabs { display: none; }
+  .nav-divider, .brand-name, .nav-tabs, .theme-switch-label { display: none; }
+  .theme-switch { padding: 0 6px; }
   .mobile-bottom-nav { display: flex; }
-  .app-container { padding: 18px 14px 86px; }
+  .app-container { padding: 16px 12px 86px; }
+  .switch-console-frame { grid-template-columns: 6px minmax(0, 1fr) 6px; border-radius: 20px; }
+  .joycon-rail { width: 6px; }
+  .hero-card.glassmorphism { padding: 20px 16px; }
   .metric-grid, .calendar-hero { grid-template-columns: repeat(2, 1fr); }
   .partner-breakdown-grid { gap: 8px; }
   .form-row { grid-template-columns: 1fr; }
+  .period-segments { width: 100%; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .period-segments::-webkit-scrollbar { display: none; }
+  .segment-btn { white-space: nowrap; flex-shrink: 0; }
+  .search-box { max-width: none; width: 100%; }
+  .calendar-card { padding: 16px 12px; }
+  .cal-weekday-grid, .cal-days-grid { gap: 4px; }
+  .cal-day-cell { min-height: 54px; padding: 5px; border-radius: 10px; }
   .saving-item-card { flex-direction: column; align-items: flex-start; }
   .saving-item-right { width: 100%; flex-direction: row; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-hairline); padding-top: 8px; }
+  input[type="text"], input[type="number"], input[type="date"], select, textarea { font-size: 16px; }
 }

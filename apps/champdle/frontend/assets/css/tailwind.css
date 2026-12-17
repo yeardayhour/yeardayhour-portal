@@ -26,8 +26,8 @@
 
   --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.05);
 
-  --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-display: 'Outfit', 'Pretendard Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-body: 'Pretendard Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -69,6 +69,10 @@ body {
 .dark body {
   background-color: var(--bg-canvas);
   letter-spacing: 0.005em;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
 }
 
 .font-display { font-family: var(--font-display); }
@@ -127,3 +131,14 @@ body {
 }
 
 .dark .theme-switch-thumb { transform: translateX(16px); }
+
+@media (max-width: 640px) {
+  .switch-console-frame {
+    grid-template-columns: 6px minmax(0, 1fr) 6px;
+    border-radius: 20px;
+  }
+  .joycon-rail { width: 6px; }
+  input[type="text"], input[type="search"], select {
+    font-size: 16px;
+  }
+}

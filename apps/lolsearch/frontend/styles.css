@@ -31,8 +31,8 @@
   --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.045);
   --shadow-hover: 0 10px 26px rgba(15, 23, 42, 0.09);
 
-  --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-display: 'Outfit', 'Pretendard Variable', 'Pretendard', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Pretendard Variable', 'Pretendard', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -76,6 +76,7 @@
   padding: 0;
 }
 
+html,
 body {
   font-family: var(--font-body);
   background-color: var(--bg-canvas);
@@ -84,6 +85,10 @@ body {
   word-break: keep-all;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.2s var(--ease-settle), color 0.2s var(--ease-settle);
+}
+
+button, input, select {
+  font-family: inherit;
 }
 
 [data-theme="dark"] body {
@@ -566,6 +571,16 @@ body {
   white-space: nowrap;
 }
 
+.champ-stats-table th:first-child,
+.champ-stats-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background-color: var(--bg-elevated);
+  text-align: left;
+  padding-right: 12px;
+}
+
 .champ-stats-table th {
   padding: 10px 8px;
   color: var(--text-muted);
@@ -703,12 +718,24 @@ body {
 .player-name-link.me { color: var(--accent); font-weight: 700; }
 
 @media (max-width: 768px) {
-  .container { padding: 24px 16px 48px; }
-  .profile-section { flex-direction: column; text-align: center; }
+  .topbar-inner { padding: 0 16px; gap: 12px; }
+  .theme-switch-label { display: none; }
+  .theme-switch { padding: 0 6px; }
+  .container { padding: 20px 14px 48px; }
+  .search-box input { font-size: 16px; }
+  .profile-section { flex-direction: column; text-align: center; padding: 18px 16px; }
   .rank-info { justify-content: center; }
-  .match-header-row { flex-wrap: wrap; }
-  .match-meta-box, .match-champ-box, .match-kda-box { flex: auto; }
-  .match-items-grid { width: 100%; justify-content: flex-start; }
+  .champion-stats-section { padding: 16px; }
+  .match-header-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px 12px;
+    padding: 14px 16px;
+  }
+  .match-meta-box, .match-champ-box, .match-kda-box { flex: auto; text-align: left; }
+  .match-kda-box { text-align: right; }
+  .match-items-grid { grid-column: 1 / -1; width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+  .match-stats-summary { grid-column: 1 / -1; }
   .candidate-row { flex-direction: column; align-items: flex-start; gap: 10px; }
   .candidate-right { width: 100%; justify-content: space-between; }
 }

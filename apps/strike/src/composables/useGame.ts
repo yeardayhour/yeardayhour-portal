@@ -2,6 +2,14 @@ import { reactive, computed, ref } from 'vue'
 import confetti from 'canvas-confetti'
 import { io, Socket } from 'socket.io-client'
 import { useSound } from './useSound'
+import {
+  DIE_HALF,
+  quaternionForFace,
+  simulateLocalThrow,
+  type DieLaunchState,
+  type QuatLike,
+  type Vec3Like
+} from '../engine/physicsWorld'
 
 export type DieFace = 2 | 3 | 4 | 5 | 6 | 'X'
 
@@ -12,6 +20,8 @@ export interface ArenaDie {
   isBumped?: boolean
   isMatched?: boolean
   isDestroyed?: boolean
+  pos?: Vec3Like
+  quat?: QuatLike
 }
 
 export interface Player {
@@ -34,6 +44,14 @@ export interface EmojiBubble {
   playerId: string | number
   playerName: string
   emoji: string
+}
+
+export interface ThrowAnimationPayload {
+  seq: number
+  existingPoses: Array<{ id: string; pos: Vec3Like; quat: QuatLike; prevFace: DieFace }>
+  launchStates: DieLaunchState[]
+  strikeImpact: boolean
+  settledDice: ArenaDie[]
 }
 
 export interface GameState {
@@ -74,15 +92,21 @@ function getOrCreatePlayerToken(): string {
 }
 
 let dieSeq = 0
-function createDie(face: DieFace, opts: Partial<ArenaDie> = {}): ArenaDie {
+function nextDieId(): string {
   dieSeq = (dieSeq + 1) % 1000000
+  return `local-${Date.now().toString(36)}-${dieSeq}`
+}
+
+function createDie(face: DieFace, opts: Partial<ArenaDie> = {}): ArenaDie {
   return {
-    id: `local-${Date.now().toString(36)}-${dieSeq}`,
+    id: nextDieId(),
     face,
     isNew: Boolean(opts.isNew),
     isBumped: Boolean(opts.isBumped),
     isMatched: false,
-    isDestroyed: false
+    isDestroyed: false,
+    pos: opts.pos ?? { x: 0, y: DIE_HALF + 0.01, z: 0 },
+    quat: opts.quat ?? quaternionForFace(face, 0.35)
   }
 }
 
@@ -115,9 +139,15 @@ const state = reactive<GameState>({
 const emojiBubbles = ref<EmojiBubble[]>([])
 const toastBanner = ref('')
 const socketConnected = ref(false)
+const activeThrowAnimation = ref<ThrowAnimationPayload | null>(null)
+const liveTelemetryMsg = ref('')
+const currentAim = reactive({ angle: -Math.PI * 0.5, power: 0.74 })
+
+let throwSeq = 0
 let socket: Socket | null = null
 let activeTimers: number[] = []
 let toastTimer: number | undefined
+let telemetryTimer: number | undefined
 
 const sound = useSound()
 
@@ -127,6 +157,14 @@ const notify = (msg: string) => {
   toastTimer = window.setTimeout(() => {
     toastBanner.value = ''
   }, 3000)
+}
+
+const setLiveTelemetry = (msg: string) => {
+  liveTelemetryMsg.value = msg
+  if (telemetryTimer) window.clearTimeout(telemetryTimer)
+  telemetryTimer = window.setTimeout(() => {
+    liveTelemetryMsg.value = ''
+  }, 1500)
 }
 
 const scheduleLocal = (fn: () => void, ms: number) => {
@@ -210,6 +248,11 @@ const getNextActivePlayerIndex = (currentIndex: number): number => {
 }
 
 export const useGame = () => {
+  const setAimParams = (angle: number, power: number) => {
+    currentAim.angle = angle
+    currentAim.power = power
+  }
+
   const nextTurn = () => {
     if (state.status !== 'playing') return
 
@@ -227,24 +270,41 @@ export const useGame = () => {
     state.turnState = 'waiting_to_roll'
     state.matchedFaces = []
     state.floatingMsg = ''
+    liveTelemetryMsg.value = ''
 
     const nextPlayer = state.players[state.currentPlayerIndex]
     if (state.arenaDice.length === 0) {
       state.message = `투기장이 비었습니다! ${nextPlayer.name} 님은 남은 주사위를 모두 던져야 합니다 (ALL IN).`
     } else {
-      state.message = `${nextPlayer.name} 님의 차례입니다. 주사위를 굴리세요!`
+      state.message = `${nextPlayer.name} 님의 차례입니다. 드래그해 조준하거나 던지세요!`
     }
 
     if (state.mode === 'ai' && nextPlayer.name.startsWith('AI ') && !nextPlayer.isEliminated) {
-      scheduleLocal(handleAiTurn, 900)
+      scheduleLocal(handleAiTurn, 850)
     } else if (state.mode === 'ai' && nextPlayer.id === 1) {
       sound.playTurnPing()
       triggerHaptic(25)
     }
   }
 
-  const evaluateArena = (currentPlayer: Player) => {
+  const evaluateArena = (
+    currentPlayer: Player,
+    bumpedEvents: Array<{ id: string; prevFace: DieFace; nextFace: DieFace }> = [],
+    wasAllIn = false,
+    throwCount = 1
+  ) => {
     if (state.status !== 'playing') return
+
+    const newFaces = state.arenaDice.filter((d) => d.isNew).map((d) => d.face)
+    if (wasAllIn) {
+      pushLocalLog(`🔥 ${currentPlayer.name} ALL IN (${throwCount}개) → [${newFaces.join(', ')}]`)
+    } else if (bumpedEvents.length > 0) {
+      const first = bumpedEvents[0]
+      const extra = bumpedEvents.length > 1 ? ` 외 ${bumpedEvents.length - 1}건` : ''
+      pushLocalLog(`💥 ${currentPlayer.name} [${newFaces[0] ?? '?'}] · 충돌 ${first.prevFace}→${first.nextFace}${extra}`)
+    } else {
+      pushLocalLog(`🎲 ${currentPlayer.name} 투척 [${newFaces[0] ?? '?'}]`)
+    }
 
     state.arenaDice.forEach((d) => {
       d.isNew = false
@@ -294,12 +354,15 @@ export const useGame = () => {
 
         scheduleLocal(() => {
           nextTurn()
-        }, 1000)
+        }, 950)
       } else {
         if (xCount > 0) {
           state.floatingMsg = `✕ ${xCount}개 파괴`
           state.message = `'X' 주사위 ${xCount}개가 투기장에서 제거되었습니다.`
           pushLocalLog(`💥 'X' ${xCount}개 제거됨`)
+        } else if (bumpedEvents.length > 0) {
+          const b = bumpedEvents[0]
+          state.message = `충돌 굴절 (${b.prevFace} → ${b.nextFace}) · 일치하는 숫자가 없습니다.`
         } else {
           state.message = '일치하는 숫자가 없습니다.'
         }
@@ -307,13 +370,13 @@ export const useGame = () => {
         if (currentPlayer.diceCount > 0) {
           state.turnState = 'can_pass_or_roll'
           if (state.mode === 'ai' && currentPlayer.name.startsWith('AI ')) {
-            scheduleLocal(handleAiDecision, 850)
+            scheduleLocal(handleAiDecision, 820)
           }
         } else {
           state.turnState = 'resolving'
           scheduleLocal(() => {
             nextTurn()
-          }, 950)
+          }, 900)
         }
       }
     }
@@ -339,24 +402,25 @@ export const useGame = () => {
     if (state.status !== 'playing') return
     const currentP = state.players[state.currentPlayerIndex]
     if (!currentP || !currentP.name.startsWith('AI ') || currentP.diceCount <= 0) return
-    rollAction()
+    rollAction({
+      aimAngle: -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4,
+      power: 0.65 + Math.random() * 0.3
+    })
   }
 
   const handleAiDecision = () => {
     if (state.status !== 'playing' || state.turnState !== 'can_pass_or_roll') return
     const currentP = state.players[state.currentPlayerIndex]
 
-    // If arena became empty due to collision->X, AI avoids risky All-In unless it has 4+ dice
     if (state.arenaDice.length === 0) {
       if (currentP.diceCount >= 4 && Math.random() < 0.5) {
-        rollAction()
+        handleAiTurn()
       } else {
         passTurn()
       }
       return
     }
 
-    // Probability of matching at least one distinct face in arena = distinctFaces / 6
     const distinctFaces = new Set(state.arenaDice.map((d) => d.face).filter((f) => f !== 'X')).size
     const matchOdds = distinctFaces / 6
     const shouldPush =
@@ -364,7 +428,7 @@ export const useGame = () => {
       (matchOdds >= 0.33 && currentP.diceCount >= 4 && Math.random() < 0.6)
 
     if (shouldPush) {
-      rollAction()
+      handleAiTurn()
     } else {
       passTurn()
     }
@@ -373,6 +437,8 @@ export const useGame = () => {
   // 1. Local Hotseat Game
   const startNewGame = (playerCount: number, customNames?: string[], strikeImpact = true) => {
     clearAllLocalTimers()
+    activeThrowAnimation.value = null
+    liveTelemetryMsg.value = ''
     state.mode = 'local'
     state.roomCode = ''
     state.strikeImpact = strikeImpact
@@ -398,13 +464,15 @@ export const useGame = () => {
     let initialFace = rollDie()
     while (initialFace === 'X') initialFace = rollDie()
     state.arenaDice = [createDie(initialFace, { isNew: true })]
-    state.message = `${state.players[0].name} 님의 차례입니다. 주사위를 굴리세요!`
+    state.message = `${state.players[0].name} 님의 차례입니다. 드래그해 조준하거나 던지세요!`
     pushLocalLog(`로컬 ${count}인 게임 시작 · 초기 주사위 [${initialFace}]`)
   }
 
   // 2. Single Player VS AI Game
   const startAiGame = (aiCount = 2, playerName = '나', strikeImpact = true) => {
     clearAllLocalTimers()
+    activeThrowAnimation.value = null
+    liveTelemetryMsg.value = ''
     state.mode = 'ai'
     state.roomCode = ''
     state.strikeImpact = strikeImpact
@@ -436,17 +504,24 @@ export const useGame = () => {
     let initialFace = rollDie()
     while (initialFace === 'X') initialFace = rollDie()
     state.arenaDice = [createDie(initialFace, { isNew: true })]
-    state.message = `${state.players[0].name} 님의 선공입니다. 주사위를 굴리세요!`
+    state.message = `${state.players[0].name} 님의 선공입니다. 드래그해 조준하거나 던지세요!`
     pushLocalLog(`AI 대전 (${totalPlayers}인) 시작 · 초기 주사위 [${initialFace}]`)
   }
 
-  // 3. Roll Action
-  const rollAction = () => {
+  // 3. Roll Action (Physics-driven 3D launch)
+  const rollAction = (opts?: { aimAngle?: number; power?: number }) => {
     if (state.status !== 'playing') return
     if (state.turnState === 'rolling' || state.turnState === 'resolving') return
 
+    const aimAngle = typeof opts?.aimAngle === 'number' ? opts.aimAngle : currentAim.angle
+    const power = typeof opts?.power === 'number' ? opts.power : currentAim.power
+
     if (state.mode === 'online' && socket) {
-      socket.emit('roll_action', { roomCode: state.roomCode })
+      socket.emit('roll_action', {
+        roomCode: state.roomCode,
+        aimAngle,
+        power
+      })
       return
     }
 
@@ -461,51 +536,43 @@ export const useGame = () => {
     })
     state.matchedFaces = []
     state.floatingMsg = ''
+    liveTelemetryMsg.value = ''
 
     const isAllIn = state.arenaDice.length === 0
+    const throwCount = isAllIn ? currentPlayer.diceCount : 1
+    currentPlayer.diceCount = isAllIn ? 0 : currentPlayer.diceCount - 1
 
-    if (isAllIn) {
-      const count = currentPlayer.diceCount
-      currentPlayer.diceCount = 0
-      const rolled = Array.from({ length: count }).map(() => createDie(rollDie(), { isNew: true }))
-      state.arenaDice.push(...rolled)
-      state.message = `${currentPlayer.name} 님이 남은 주사위 ${count}개를 모두 던졌습니다! (ALL IN)`
-      pushLocalLog(`🔥 ${currentPlayer.name} ALL IN (${count}개 투척)`)
-      sound.playDiceRoll(count)
-      triggerHaptic(40)
-      state.turnState = 'rolling'
-      scheduleLocal(() => evaluateArena(currentPlayer), 1000)
-    } else {
-      let bumpedInfo: { prevFace: DieFace; nextFace: DieFace } | null = null
-      if (state.strikeImpact && state.arenaDice.length > 0) {
-        const impactChance = Math.min(0.55, 0.22 + state.arenaDice.length * 0.06)
-        if (Math.random() < impactChance) {
-          const targetIdx = Math.floor(Math.random() * state.arenaDice.length)
-          const targetDie = state.arenaDice[targetIdx]
-          const prevFace = targetDie.face
-          const nextFace = rollDie()
-          targetDie.face = nextFace
-          targetDie.isBumped = true
-          bumpedInfo = { prevFace, nextFace }
-        }
-      }
+    const newDiceIds = Array.from({ length: throwCount }).map(() => nextDieId())
+    const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0
 
-      currentPlayer.diceCount--
-      const newFace = rollDie()
-      state.arenaDice.push(createDie(newFace, { isNew: true }))
-      sound.playDiceRoll(1)
-      if (bumpedInfo) {
-        sound.playImpact()
-        state.message = `충돌! 기존 [${bumpedInfo.prevFace}] → [${bumpedInfo.nextFace}] 굴절 · 새 주사위 [${newFace}]`
-        pushLocalLog(`💥 ${currentPlayer.name} 투척 [${newFace}] (충돌: ${bumpedInfo.prevFace}→${bumpedInfo.nextFace})`)
-      } else {
-        state.message = `${currentPlayer.name} 님이 주사위 [${newFace}]을(를) 던졌습니다!`
-        pushLocalLog(`🎲 ${currentPlayer.name} 투척 [${newFace}]`)
-      }
-      triggerHaptic(25)
-      state.turnState = 'rolling'
-      scheduleLocal(() => evaluateArena(currentPlayer), 750)
+    const sim = simulateLocalThrow({
+      existingDice: state.arenaDice,
+      newDiceIds,
+      aimAngle,
+      power,
+      strikeImpact: state.strikeImpact,
+      seed
+    })
+
+    state.arenaDice = sim.settledDice
+    state.turnState = 'rolling'
+    state.message = isAllIn
+      ? `${currentPlayer.name} 님이 남은 주사위 ${throwCount}개를 모두 던졌습니다! (ALL IN)`
+      : `${currentPlayer.name} 님이 주사위를 투기장에 던졌습니다!`
+
+    triggerHaptic(isAllIn ? 40 : 24)
+    throwSeq++
+    activeThrowAnimation.value = {
+      seq: throwSeq,
+      existingPoses: sim.existingPoses,
+      launchStates: sim.launchStates,
+      strikeImpact: state.strikeImpact,
+      settledDice: sim.settledDice
     }
+
+    scheduleLocal(() => {
+      evaluateArena(currentPlayer, sim.bumpedEvents, isAllIn, throwCount)
+    }, sim.settleMs)
   }
 
   // 4. Pass Turn Action
@@ -609,11 +676,14 @@ export const useGame = () => {
     })
 
     socket.on('returned_to_lobby', (roomState) => {
+      activeThrowAnimation.value = null
       state.status = 'waiting_lobby'
       updateFromOnlineRoom(roomState)
     })
 
     socket.on('game_started', (roomState) => {
+      activeThrowAnimation.value = null
+      liveTelemetryMsg.value = ''
       state.status = 'playing'
       updateFromOnlineRoom(roomState)
       const firstPlayer = roomState.players?.[roomState.currentPlayerIndex]
@@ -623,11 +693,18 @@ export const useGame = () => {
       }
     })
 
-    socket.on('dice_rolled', ({ roomState, isAllIn, hasImpact }) => {
+    socket.on('dice_rolled', ({ roomState, physics }) => {
+      liveTelemetryMsg.value = ''
       updateFromOnlineRoom(roomState)
-      sound.playDiceRoll(isAllIn ? 4 : 1)
-      if (hasImpact) {
-        window.setTimeout(() => sound.playImpact(), 160)
+      if (physics && Array.isArray(physics.launchStates)) {
+        throwSeq++
+        activeThrowAnimation.value = {
+          seq: throwSeq,
+          existingPoses: physics.existingPoses || [],
+          launchStates: physics.launchStates,
+          strikeImpact: Boolean(physics.strikeImpact),
+          settledDice: roomState.arenaDice || []
+        }
       }
     })
 
@@ -762,6 +839,8 @@ export const useGame = () => {
 
   const backToMenu = () => {
     clearAllLocalTimers()
+    activeThrowAnimation.value = null
+    liveTelemetryMsg.value = ''
     if (state.mode === 'online' && socket && state.roomCode) {
       socket.emit('leave_room', { roomCode: state.roomCode })
     }
@@ -798,6 +877,11 @@ export const useGame = () => {
     emojiBubbles,
     toastBanner,
     socketConnected,
+    activeThrowAnimation,
+    liveTelemetryMsg,
+    currentAim,
+    setAimParams,
+    setLiveTelemetry,
     notify,
     startNewGame,
     startAiGame,

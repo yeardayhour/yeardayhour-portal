@@ -34,13 +34,13 @@
 
 ---
 
-## 3. 타이포그래피 규칙 (2+1 Font Rule)
+## 3. 타이포그래피 규칙 (2+1 Unified Font Rule)
 
-- **Display / Headings**: `Outfit`, `Plus Jakarta Sans`, Apple/한글 시스템 산세리프 (`-apple-system`, `Apple SD Gothic Neo`, `Malgun Gothic`)
-- **Body**: `Plus Jakarta Sans` (본문 `14px–16px`, `line-height: 1.55`)
+- **Display / Headings**: `Outfit`, `Pretendard Variable`, `Pretendard`, `Plus Jakarta Sans`, sans-serif
+- **Body / UI Controls (Tabs, Buttons, Inputs)**: `Pretendard Variable`, `Pretendard`, `Plus Jakarta Sans`, `-apple-system`, sans-serif (`14px–16px`, `line-height: 1.55`) — `전체` / `게임` / `도구` 탭 및 모든 한글·영문 혼용 텍스트의 굵기/자간/베이스라인을 통일
 - **Monospace / Numerals**: `JetBrains Mono` (`tabular-nums` 필수 — 시계, 접속자 수, 글자 수 카운터, 경로 표기)
-- **다크 모드 보정**: 다크 테마에서 가독성 유지를 위해 `letter-spacing: 0.005em` 적용
-- **금지 폰트**: `Inter`, `Geist`, `Roboto`, `Space Grotesk` 등 기본 AI 디폴트 폰트 사용 금지
+- **다크 모드 및 모바일 보정**: 다크 테마에서 `letter-spacing: 0.005em` 적용, `<= 640px` 모바일 입력 필드(`input`, `select`, `textarea`)는 iOS 자동 확대 방지를 위해 최소 `16px` 유지
+- **금지 폰트**: `Inter`, `Geist`, `Roboto`, `Space Grotesk`, `Instrument Serif` 등 기본 AI 디폴트 폰트 사용 금지
 
 ---
 
