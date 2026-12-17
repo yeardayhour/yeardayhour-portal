@@ -1,15 +1,39 @@
-import { reactive, computed } from 'vue'
+import { reactive, computed, ref } from 'vue'
 import confetti from 'canvas-confetti'
 import { io, Socket } from 'socket.io-client'
+import { useSound } from './useSound'
 
 export type DieFace = 2 | 3 | 4 | 5 | 6 | 'X'
 
+export interface ArenaDie {
+  id: string
+  face: DieFace
+  isNew?: boolean
+  isBumped?: boolean
+  isMatched?: boolean
+  isDestroyed?: boolean
+}
+
 export interface Player {
   id: string | number
+  token?: string
   name: string
   diceCount: number
   isEliminated: boolean
   isHost?: boolean
+  connected?: boolean
+}
+
+export interface GameLog {
+  id: string
+  text: string
+}
+
+export interface EmojiBubble {
+  id: string
+  playerId: string | number
+  playerName: string
+  emoji: string
 }
 
 export interface GameState {
@@ -17,14 +41,56 @@ export interface GameState {
   status: 'menu' | 'waiting_lobby' | 'playing' | 'gameover'
   players: Player[]
   currentPlayerIndex: number
-  arenaDice: DieFace[]
+  arenaDice: ArenaDie[]
   winner: Player | null
   message: string
-  turnState: 'waiting_to_roll' | 'can_pass_or_roll' | 'evaluating'
+  turnState: 'waiting_to_roll' | 'can_pass_or_roll' | 'rolling' | 'resolving'
   matchedFaces: DieFace[]
   floatingMsg: string
   roomCode: string
+  maxPlayers: number
+  strikeImpact: boolean
   myPlayerId: string | number
+  hostId: string | number
+  logs: GameLog[]
+}
+
+const SESSION_ROOM_KEY = 'strike-active-room'
+const SESSION_TOKEN_KEY = 'strike-player-token'
+
+function getOrCreatePlayerToken(): string {
+  try {
+    let token = sessionStorage.getItem(SESSION_TOKEN_KEY)
+    if (!token) {
+      token = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `tk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+      sessionStorage.setItem(SESSION_TOKEN_KEY, token)
+    }
+    return token
+  } catch (_e) {
+    return `tk-${Math.random().toString(36).slice(2, 10)}`
+  }
+}
+
+let dieSeq = 0
+function createDie(face: DieFace, opts: Partial<ArenaDie> = {}): ArenaDie {
+  dieSeq = (dieSeq + 1) % 1000000
+  return {
+    id: `local-${Date.now().toString(36)}-${dieSeq}`,
+    face,
+    isNew: Boolean(opts.isNew),
+    isBumped: Boolean(opts.isBumped),
+    isMatched: false,
+    isDestroyed: false
+  }
+}
+
+function getStartingDiceCount(playerCount: number): number {
+  if (playerCount <= 2) return 8
+  if (playerCount === 3) return 7
+  if (playerCount === 4) return 6
+  return 5
 }
 
 const state = reactive<GameState>({
@@ -39,58 +105,123 @@ const state = reactive<GameState>({
   matchedFaces: [],
   floatingMsg: '',
   roomCode: '',
-  myPlayerId: 1
+  maxPlayers: 4,
+  strikeImpact: true,
+  myPlayerId: 1,
+  hostId: 1,
+  logs: []
 })
 
+const emojiBubbles = ref<EmojiBubble[]>([])
+const toastBanner = ref('')
+const socketConnected = ref(false)
 let socket: Socket | null = null
+let activeTimers: number[] = []
+let toastTimer: number | undefined
 
-// Helper to roll a single die
+const sound = useSound()
+
+const notify = (msg: string) => {
+  toastBanner.value = msg
+  if (toastTimer) window.clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => {
+    toastBanner.value = ''
+  }, 3000)
+}
+
+const scheduleLocal = (fn: () => void, ms: number) => {
+  const id = window.setTimeout(fn, ms)
+  activeTimers.push(id)
+  return id
+}
+
+const clearAllLocalTimers = () => {
+  activeTimers.forEach((id) => window.clearTimeout(id))
+  activeTimers = []
+}
+
 const rollDie = (): DieFace => {
   const faces: DieFace[] = [2, 3, 4, 5, 6, 'X']
   return faces[Math.floor(Math.random() * faces.length)]
 }
 
-// Trigger High-Dopamine Confetti Explosion
-const fireConfetti = () => {
-  confetti({
-    particleCount: 80,
-    spread: 70,
-    origin: { y: 0.6 }
+const pushLocalLog = (text: string) => {
+  state.logs.unshift({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    text
   })
+  if (state.logs.length > 8) state.logs.length = 8
 }
 
-const checkWinCondition = () => {
-  const activePlayers = state.players.filter(p => !p.isEliminated)
+const fireConfetti = () => {
+  try {
+    confetti({
+      particleCount: 75,
+      spread: 68,
+      origin: { y: 0.62 }
+    })
+  } catch (_e) {}
+}
+
+const triggerHaptic = (pattern: number | number[] = 30) => {
+  try {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(pattern)
+    }
+  } catch (_e) {}
+}
+
+const addEmojiBubble = (playerId: string | number, playerName: string, emoji: string) => {
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+  emojiBubbles.value.push({ id, playerId, playerName, emoji })
+  window.setTimeout(() => {
+    emojiBubbles.value = emojiBubbles.value.filter((b) => b.id !== id)
+  }, 2400)
+}
+
+const checkWinCondition = (): boolean => {
+  const activePlayers = state.players.filter((p) => !p.isEliminated)
   if (activePlayers.length === 1) {
     state.status = 'gameover'
     state.winner = activePlayers[0]
-    state.message = `🏆 ${activePlayers[0].name} 님이 최종 우승하셨습니다!`
+    state.message = `🏆 ${activePlayers[0].name} 님이 최종 우승했습니다!`
+    pushLocalLog(state.message)
+    sound.playVictory()
     fireConfetti()
+    return true
   } else if (activePlayers.length === 0) {
     state.status = 'gameover'
     state.winner = null
-    state.message = "무승부! 모든 플레이어가 탈락했습니다."
+    state.message = '무승부! 모든 플레이어가 탈락했습니다.'
+    pushLocalLog(state.message)
+    return true
   }
+  return false
 }
 
 const getNextActivePlayerIndex = (currentIndex: number): number => {
   let nextIdx = (currentIndex + 1) % state.players.length
-  while (state.players[nextIdx].isEliminated && nextIdx !== currentIndex) {
+  let guard = 0
+  while (state.players[nextIdx].isEliminated && guard < state.players.length) {
     nextIdx = (nextIdx + 1) % state.players.length
+    guard++
   }
   return nextIdx
 }
 
 export const useGame = () => {
   const nextTurn = () => {
+    if (state.status !== 'playing') return
+
     const currentPlayer = state.players[state.currentPlayerIndex]
-    if (currentPlayer.diceCount <= 0 && !currentPlayer.isEliminated) {
+    if (currentPlayer && currentPlayer.diceCount <= 0 && !currentPlayer.isEliminated) {
       currentPlayer.isEliminated = true
-      state.message = `💀 ${currentPlayer.name} 님이 탈락했습니다!`
+      state.message = `${currentPlayer.name} 님이 모든 주사위를 잃고 탈락했습니다.`
+      pushLocalLog(`💀 ${currentPlayer.name} 탈락`)
+      sound.playEliminated()
     }
-    
-    checkWinCondition()
-    if (state.status === 'gameover') return
+
+    if (checkWinCondition()) return
 
     state.currentPlayerIndex = getNextActivePlayerIndex(state.currentPlayerIndex)
     state.turnState = 'waiting_to_roll'
@@ -99,82 +230,115 @@ export const useGame = () => {
 
     const nextPlayer = state.players[state.currentPlayerIndex]
     if (state.arenaDice.length === 0) {
-      state.message = `🔥 투기장이 비었습니다! ${nextPlayer.name} 님은 올인(ALL IN)해야 합니다!`
+      state.message = `투기장이 비었습니다! ${nextPlayer.name} 님은 남은 주사위를 모두 던져야 합니다 (ALL IN).`
     } else {
-      state.message = `🎲 ${nextPlayer.name} 님의 차례입니다. 주사위를 굴리세요!`
+      state.message = `${nextPlayer.name} 님의 차례입니다. 주사위를 굴리세요!`
     }
 
-    // Handle AI Player Turn automatically
-    if (state.mode === 'ai' && nextPlayer.name.includes('AI') && !nextPlayer.isEliminated) {
-      setTimeout(handleAiTurn, 1200)
+    if (state.mode === 'ai' && nextPlayer.name.startsWith('AI ') && !nextPlayer.isEliminated) {
+      scheduleLocal(handleAiTurn, 900)
+    } else if (state.mode === 'ai' && nextPlayer.id === 1) {
+      sound.playTurnPing()
+      triggerHaptic(25)
     }
   }
 
   const evaluateArena = (currentPlayer: Player) => {
-    state.turnState = 'evaluating'
+    if (state.status !== 'playing') return
 
-    // 1. Remove 'X's
-    const initialCount = state.arenaDice.length
-    state.arenaDice = state.arenaDice.filter(d => d !== 'X')
-    const xCount = initialCount - state.arenaDice.length
-
-    // 2. Count matches
-    const counts: Record<string, number> = {}
-    state.arenaDice.forEach(d => {
-      counts[d] = (counts[d] || 0) + 1
+    state.arenaDice.forEach((d) => {
+      d.isNew = false
+      d.isBumped = false
     })
 
-    let matchedDiceAmount = 0
-    const matchedFacesList: DieFace[] = []
-    const remainingDice: DieFace[] = []
-
-    state.arenaDice.forEach(d => {
-      if (counts[d] > 1) {
-        matchedDiceAmount++
-        if (!matchedFacesList.includes(d)) matchedFacesList.push(d)
+    const counts: Record<string, number> = {}
+    let xCount = 0
+    state.arenaDice.forEach((d) => {
+      if (d.face === 'X') {
+        xCount++
       } else {
-        remainingDice.push(d)
+        counts[d.face] = (counts[d.face] || 0) + 1
+      }
+    })
+
+    const matchedFacesList: DieFace[] = []
+    let matchedDiceAmount = 0
+
+    state.arenaDice.forEach((d) => {
+      if (d.face === 'X') {
+        d.isDestroyed = true
+      } else if (counts[d.face] > 1) {
+        d.isMatched = true
+        matchedDiceAmount++
+        if (!matchedFacesList.includes(d.face)) {
+          matchedFacesList.push(d.face)
+        }
       }
     })
 
     state.matchedFaces = matchedFacesList
 
-    if (matchedDiceAmount > 0) {
-      currentPlayer.diceCount += matchedDiceAmount
-      state.arenaDice = remainingDice
-      state.message = `🎉 ${currentPlayer.name} 님이 ${matchedDiceAmount}개의 주사위를 획득했습니다!`
-      state.floatingMsg = `+${matchedDiceAmount} DICE MATCH!`
-      fireConfetti()
+    const commitEvaluation = () => {
+      if (state.status !== 'playing') return
 
-      setTimeout(() => {
-        nextTurn()
-      }, 1600)
-    } else {
-      if (xCount > 0) {
-        state.message = `💥 'X' 주사위 ${xCount}개가 파괴되었습니다!`
-      } else {
-        state.message = `⚡ 일치하는 숫자가 없습니다!`
-      }
-      
-      if (currentPlayer.diceCount > 0) {
-        state.turnState = 'can_pass_or_roll'
-        if (state.mode === 'ai' && currentPlayer.name.includes('AI')) {
-          setTimeout(handleAiDecision, 1000)
-        }
-      } else {
-        setTimeout(() => {
+      state.arenaDice = state.arenaDice.filter((d) => !d.isDestroyed && !d.isMatched)
+      state.matchedFaces = []
+
+      if (matchedDiceAmount > 0) {
+        currentPlayer.diceCount += matchedDiceAmount
+        state.floatingMsg = `+${matchedDiceAmount} MATCH!`
+        state.message = `🎉 ${currentPlayer.name} 님이 주사위 ${matchedDiceAmount}개를 회수했습니다!`
+        pushLocalLog(`✨ ${currentPlayer.name} +${matchedDiceAmount}개 회수 (${matchedFacesList.join(', ')})`)
+        fireConfetti()
+        triggerHaptic([30, 40, 50])
+
+        scheduleLocal(() => {
           nextTurn()
-        }, 1400)
+        }, 1000)
+      } else {
+        if (xCount > 0) {
+          state.floatingMsg = `✕ ${xCount}개 파괴`
+          state.message = `'X' 주사위 ${xCount}개가 투기장에서 제거되었습니다.`
+          pushLocalLog(`💥 'X' ${xCount}개 제거됨`)
+        } else {
+          state.message = '일치하는 숫자가 없습니다.'
+        }
+
+        if (currentPlayer.diceCount > 0) {
+          state.turnState = 'can_pass_or_roll'
+          if (state.mode === 'ai' && currentPlayer.name.startsWith('AI ')) {
+            scheduleLocal(handleAiDecision, 850)
+          }
+        } else {
+          state.turnState = 'resolving'
+          scheduleLocal(() => {
+            nextTurn()
+          }, 950)
+        }
       }
+    }
+
+    if (xCount > 0 || matchedDiceAmount > 0) {
+      state.turnState = 'resolving'
+      if (matchedDiceAmount > 0) {
+        state.floatingMsg = `+${matchedDiceAmount} MATCH!`
+        state.message = `매칭 성공! [${matchedFacesList.join(', ')}] 주사위 ${matchedDiceAmount}개를 회수합니다.`
+        sound.playMatch(matchedDiceAmount)
+      } else {
+        state.floatingMsg = `✕ ${xCount}개 파괴`
+        state.message = `'X' 주사위 ${xCount}개가 파괴됩니다!`
+        sound.playXDestroy()
+      }
+      scheduleLocal(commitEvaluation, 720)
+    } else {
+      commitEvaluation()
     }
   }
 
-  // AI Player Logic
   const handleAiTurn = () => {
     if (state.status !== 'playing') return
     const currentP = state.players[state.currentPlayerIndex]
-    if (!currentP || !currentP.name.includes('AI') || currentP.diceCount <= 0) return
-
+    if (!currentP || !currentP.name.startsWith('AI ') || currentP.diceCount <= 0) return
     rollAction()
   }
 
@@ -182,7 +346,24 @@ export const useGame = () => {
     if (state.status !== 'playing' || state.turnState !== 'can_pass_or_roll') return
     const currentP = state.players[state.currentPlayerIndex]
 
-    if (state.arenaDice.length >= 3 && currentP.diceCount >= 3 && Math.random() < 0.45) {
+    // If arena became empty due to collision->X, AI avoids risky All-In unless it has 4+ dice
+    if (state.arenaDice.length === 0) {
+      if (currentP.diceCount >= 4 && Math.random() < 0.5) {
+        rollAction()
+      } else {
+        passTurn()
+      }
+      return
+    }
+
+    // Probability of matching at least one distinct face in arena = distinctFaces / 6
+    const distinctFaces = new Set(state.arenaDice.map((d) => d.face).filter((f) => f !== 'X')).size
+    const matchOdds = distinctFaces / 6
+    const shouldPush =
+      (matchOdds >= 0.5 && currentP.diceCount >= 2) ||
+      (matchOdds >= 0.33 && currentP.diceCount >= 4 && Math.random() < 0.6)
+
+    if (shouldPush) {
       rollAction()
     } else {
       passTurn()
@@ -190,174 +371,369 @@ export const useGame = () => {
   }
 
   // 1. Local Hotseat Game
-  const startNewGame = (playerCount: number) => {
+  const startNewGame = (playerCount: number, customNames?: string[], strikeImpact = true) => {
+    clearAllLocalTimers()
     state.mode = 'local'
-    const dicePerPlayer = playerCount === 2 ? 8 : playerCount === 3 ? 7 : 6
-    state.players = Array.from({ length: playerCount }).map((_, i) => ({
+    state.roomCode = ''
+    state.strikeImpact = strikeImpact
+    state.logs = []
+    state.floatingMsg = ''
+    state.matchedFaces = []
+
+    const count = Math.min(5, Math.max(2, playerCount))
+    const dicePerPlayer = getStartingDiceCount(count)
+    state.players = Array.from({ length: count }).map((_, i) => ({
       id: i + 1,
-      name: `Player ${i + 1}`,
+      name: customNames?.[i]?.trim() || `플레이어 ${i + 1}`,
       diceCount: dicePerPlayer,
-      isEliminated: false
+      isEliminated: false,
+      connected: true
     }))
-    
+
     state.currentPlayerIndex = 0
     state.winner = null
     state.status = 'playing'
     state.turnState = 'waiting_to_roll'
-    state.matchedFaces = []
-    
-    // Initial arena setup (no X)
-    let initialDie = rollDie()
-    while (initialDie === 'X') {
-      initialDie = rollDie()
-    }
-    state.arenaDice = [initialDie]
+
+    let initialFace = rollDie()
+    while (initialFace === 'X') initialFace = rollDie()
+    state.arenaDice = [createDie(initialFace, { isNew: true })]
     state.message = `${state.players[0].name} 님의 차례입니다. 주사위를 굴리세요!`
+    pushLocalLog(`로컬 ${count}인 게임 시작 · 초기 주사위 [${initialFace}]`)
   }
 
   // 2. Single Player VS AI Game
-  const startAiGame = (aiCount: number = 2) => {
+  const startAiGame = (aiCount = 2, playerName = '나', strikeImpact = true) => {
+    clearAllLocalTimers()
     state.mode = 'ai'
-    const totalPlayers = aiCount + 1
-    const dicePerPlayer = totalPlayers === 2 ? 8 : totalPlayers === 3 ? 7 : 6
-    
+    state.roomCode = ''
+    state.strikeImpact = strikeImpact
+    state.logs = []
+    state.floatingMsg = ''
+    state.matchedFaces = []
+
+    const clampedAi = Math.min(4, Math.max(1, aiCount))
+    const totalPlayers = clampedAi + 1
+    const dicePerPlayer = getStartingDiceCount(totalPlayers)
+
     state.players = [
-      { id: 1, name: '나 (Player 1)', diceCount: dicePerPlayer, isEliminated: false },
-      ...Array.from({ length: aiCount }).map((_, i) => ({
+      { id: 1, name: playerName.trim() || '나', diceCount: dicePerPlayer, isEliminated: false, connected: true },
+      ...Array.from({ length: clampedAi }).map((_, i) => ({
         id: i + 2,
-        name: `AI 로봇 ${i + 1}`,
+        name: `AI 봇 ${i + 1}`,
         diceCount: dicePerPlayer,
-        isEliminated: false
+        isEliminated: false,
+        connected: true
       }))
     ]
 
+    state.myPlayerId = 1
     state.currentPlayerIndex = 0
     state.winner = null
     state.status = 'playing'
     state.turnState = 'waiting_to_roll'
-    state.matchedFaces = []
 
-    let initialDie = rollDie()
-    while (initialDie === 'X') {
-      initialDie = rollDie()
-    }
-    state.arenaDice = [initialDie]
-    state.message = `AI 대전 시작! 주사위를 던지세요!`
+    let initialFace = rollDie()
+    while (initialFace === 'X') initialFace = rollDie()
+    state.arenaDice = [createDie(initialFace, { isNew: true })]
+    state.message = `${state.players[0].name} 님의 선공입니다. 주사위를 굴리세요!`
+    pushLocalLog(`AI 대전 (${totalPlayers}인) 시작 · 초기 주사위 [${initialFace}]`)
   }
 
-  // 3. Roll Action (Local & AI)
+  // 3. Roll Action
   const rollAction = () => {
-    if (state.status !== 'playing' || state.turnState === 'evaluating') return
+    if (state.status !== 'playing') return
+    if (state.turnState === 'rolling' || state.turnState === 'resolving') return
 
     if (state.mode === 'online' && socket) {
-      return socket.emit('roll_action', { roomCode: state.roomCode })
+      socket.emit('roll_action', { roomCode: state.roomCode })
+      return
     }
 
     const currentPlayer = state.players[state.currentPlayerIndex]
-    if (currentPlayer.diceCount <= 0) return
+    if (!currentPlayer || currentPlayer.diceCount <= 0) return
 
-    if (state.arenaDice.length === 0) {
-      // ALL IN
-      const rolledDice = Array.from({ length: currentPlayer.diceCount }).map(() => rollDie())
+    state.arenaDice.forEach((d) => {
+      d.isNew = false
+      d.isBumped = false
+      d.isMatched = false
+      d.isDestroyed = false
+    })
+    state.matchedFaces = []
+    state.floatingMsg = ''
+
+    const isAllIn = state.arenaDice.length === 0
+
+    if (isAllIn) {
+      const count = currentPlayer.diceCount
       currentPlayer.diceCount = 0
-      state.arenaDice.push(...rolledDice)
-      state.message = `🔥 ${currentPlayer.name} 님이 올인(ALL IN)했습니다!`
-      setTimeout(() => evaluateArena(currentPlayer), 1200)
+      const rolled = Array.from({ length: count }).map(() => createDie(rollDie(), { isNew: true }))
+      state.arenaDice.push(...rolled)
+      state.message = `${currentPlayer.name} 님이 남은 주사위 ${count}개를 모두 던졌습니다! (ALL IN)`
+      pushLocalLog(`🔥 ${currentPlayer.name} ALL IN (${count}개 투척)`)
+      sound.playDiceRoll(count)
+      triggerHaptic(40)
+      state.turnState = 'rolling'
+      scheduleLocal(() => evaluateArena(currentPlayer), 1000)
     } else {
-      // Single Roll
+      let bumpedInfo: { prevFace: DieFace; nextFace: DieFace } | null = null
+      if (state.strikeImpact && state.arenaDice.length > 0) {
+        const impactChance = Math.min(0.55, 0.22 + state.arenaDice.length * 0.06)
+        if (Math.random() < impactChance) {
+          const targetIdx = Math.floor(Math.random() * state.arenaDice.length)
+          const targetDie = state.arenaDice[targetIdx]
+          const prevFace = targetDie.face
+          const nextFace = rollDie()
+          targetDie.face = nextFace
+          targetDie.isBumped = true
+          bumpedInfo = { prevFace, nextFace }
+        }
+      }
+
       currentPlayer.diceCount--
-      const newDie = rollDie()
-      state.arenaDice.push(newDie)
-      setTimeout(() => evaluateArena(currentPlayer), 800)
+      const newFace = rollDie()
+      state.arenaDice.push(createDie(newFace, { isNew: true }))
+      sound.playDiceRoll(1)
+      if (bumpedInfo) {
+        sound.playImpact()
+        state.message = `충돌! 기존 [${bumpedInfo.prevFace}] → [${bumpedInfo.nextFace}] 굴절 · 새 주사위 [${newFace}]`
+        pushLocalLog(`💥 ${currentPlayer.name} 투척 [${newFace}] (충돌: ${bumpedInfo.prevFace}→${bumpedInfo.nextFace})`)
+      } else {
+        state.message = `${currentPlayer.name} 님이 주사위 [${newFace}]을(를) 던졌습니다!`
+        pushLocalLog(`🎲 ${currentPlayer.name} 투척 [${newFace}]`)
+      }
+      triggerHaptic(25)
+      state.turnState = 'rolling'
+      scheduleLocal(() => evaluateArena(currentPlayer), 750)
     }
-    
-    state.turnState = 'evaluating'
   }
 
-  // 4. Pass Turn Action (Local & AI)
+  // 4. Pass Turn Action
   const passTurn = () => {
     if (state.status !== 'playing' || state.turnState !== 'can_pass_or_roll') return
 
     if (state.mode === 'online' && socket) {
-      return socket.emit('pass_turn', { roomCode: state.roomCode })
+      socket.emit('pass_turn', { roomCode: state.roomCode })
+      return
     }
 
-    state.message = `${state.players[state.currentPlayerIndex].name} 님이 턴을 넘겼습니다.`
+    const currentPlayer = state.players[state.currentPlayerIndex]
+    state.message = `${currentPlayer.name} 님이 턴을 넘겼습니다.`
+    pushLocalLog(`⏭️ ${currentPlayer.name} 턴 넘김`)
     nextTurn()
   }
 
-  // 5. Online Socket.IO Multiplayer Integration
+  // 5. Online Socket.IO Integration
+  const updateFromOnlineRoom = (roomState: any) => {
+    state.players = roomState.players || []
+    state.currentPlayerIndex = roomState.currentPlayerIndex ?? 0
+    state.arenaDice = roomState.arenaDice || []
+    state.turnState = roomState.turnState || 'waiting_to_roll'
+    state.matchedFaces = roomState.matchedFaces || []
+    state.floatingMsg = roomState.floatingMsg || ''
+    state.message = roomState.message || ''
+    state.winner = roomState.winner || null
+    state.maxPlayers = roomState.maxPlayers || 4
+    state.strikeImpact = roomState.strikeImpact ?? true
+    state.hostId = roomState.hostId || ''
+    state.logs = roomState.logs || []
+    if (roomState.code) {
+      state.roomCode = roomState.code
+    }
+  }
+
   const initOnlineSocket = () => {
-    if (socket) return
+    if (socket) return socket
     socket = io({
       path: '/strike/socket.io'
     })
 
     socket.on('connect', () => {
-      if (socket && socket.id) {
+      socketConnected.value = true
+      if (socket?.id) {
         state.myPlayerId = socket.id
       }
+      try {
+        const savedRoom = sessionStorage.getItem(SESSION_ROOM_KEY)
+        if (savedRoom && state.mode === 'online' && (state.status === 'waiting_lobby' || state.status === 'playing')) {
+          socket?.emit('join_room', {
+            roomCode: savedRoom,
+            playerToken: getOrCreatePlayerToken()
+          })
+        }
+      } catch (_e) {}
     })
 
-    socket.on('room_created', ({ roomCode, roomState }) => {
+    socket.on('disconnect', () => {
+      socketConnected.value = false
+    })
+
+    socket.on('room_created', ({ roomCode, roomState, myPlayerId }) => {
       state.mode = 'online'
       state.roomCode = roomCode
       state.status = 'waiting_lobby'
+      if (myPlayerId) state.myPlayerId = myPlayerId
+      try {
+        sessionStorage.setItem(SESSION_ROOM_KEY, roomCode)
+      } catch (_e) {}
       updateFromOnlineRoom(roomState)
+    })
+
+    socket.on('room_joined', ({ roomCode, roomState, myPlayerId }) => {
+      state.mode = 'online'
+      state.roomCode = roomCode
+      state.status = roomState.status === 'playing' ? 'playing' : 'waiting_lobby'
+      if (myPlayerId) state.myPlayerId = myPlayerId
+      try {
+        sessionStorage.setItem(SESSION_ROOM_KEY, roomCode)
+      } catch (_e) {}
+      updateFromOnlineRoom(roomState)
+    })
+
+    socket.on('room_rejoined', ({ roomCode, roomState, myPlayerId }) => {
+      state.mode = 'online'
+      state.roomCode = roomCode
+      state.status =
+        roomState.status === 'playing'
+          ? 'playing'
+          : roomState.status === 'gameover'
+            ? 'gameover'
+            : 'waiting_lobby'
+      if (myPlayerId) state.myPlayerId = myPlayerId
+      updateFromOnlineRoom(roomState)
+      notify(`방 ${roomCode}에 다시 연결되었습니다.`)
     })
 
     socket.on('room_updated', (roomState) => {
       updateFromOnlineRoom(roomState)
     })
 
+    socket.on('returned_to_lobby', (roomState) => {
+      state.status = 'waiting_lobby'
+      updateFromOnlineRoom(roomState)
+    })
+
     socket.on('game_started', (roomState) => {
       state.status = 'playing'
       updateFromOnlineRoom(roomState)
+      const firstPlayer = roomState.players?.[roomState.currentPlayerIndex]
+      if (firstPlayer && firstPlayer.id === state.myPlayerId) {
+        sound.playTurnPing()
+        triggerHaptic(30)
+      }
     })
 
-    socket.on('dice_rolled', ({ roomState }) => {
+    socket.on('dice_rolled', ({ roomState, isAllIn, hasImpact }) => {
       updateFromOnlineRoom(roomState)
+      sound.playDiceRoll(isAllIn ? 4 : 1)
+      if (hasImpact) {
+        window.setTimeout(() => sound.playImpact(), 160)
+      }
     })
 
-    socket.on('arena_evaluated', ({ roomState, matchedCount }) => {
+    socket.on('arena_resolving', ({ roomState, matchedCount, xCount }) => {
       updateFromOnlineRoom(roomState)
       if (matchedCount > 0) {
+        sound.playMatch(matchedCount)
         fireConfetti()
+        triggerHaptic([30, 40, 50])
+      } else if (xCount > 0) {
+        sound.playXDestroy()
       }
+    })
+
+    socket.on('arena_evaluated', ({ roomState }) => {
+      updateFromOnlineRoom(roomState)
     })
 
     socket.on('turn_changed', (roomState) => {
       updateFromOnlineRoom(roomState)
+      const nextP = roomState.players?.[roomState.currentPlayerIndex]
+      if (nextP && nextP.id === state.myPlayerId) {
+        sound.playTurnPing()
+        triggerHaptic(25)
+      }
     })
 
     socket.on('game_over', (roomState) => {
       state.status = 'gameover'
       updateFromOnlineRoom(roomState)
-      if (roomState.winner) fireConfetti()
+      if (roomState.winner) {
+        sound.playVictory()
+        fireConfetti()
+      } else {
+        sound.playEliminated()
+      }
+    })
+
+    socket.on('emoji_received', ({ playerId, playerName, emoji }) => {
+      addEmojiBubble(playerId, playerName, emoji)
+    })
+
+    socket.on('kicked_from_room', (msg: string) => {
+      state.status = 'menu'
+      state.roomCode = ''
+      try {
+        sessionStorage.removeItem(SESSION_ROOM_KEY)
+      } catch (_e) {}
+      notify(msg)
     })
 
     socket.on('error_msg', (msg: string) => {
-      alert(msg)
+      notify(msg)
+    })
+
+    return socket
+  }
+
+  const createOnlineRoom = (playerName: string, maxPlayers = 4, strikeImpact = true) => {
+    const s = initOnlineSocket()
+    state.mode = 'online'
+    s.emit('create_room', {
+      playerName,
+      maxPlayers,
+      strikeImpact,
+      playerToken: getOrCreatePlayerToken()
     })
   }
 
-  const updateFromOnlineRoom = (roomState: any) => {
-    state.players = roomState.players
-    state.currentPlayerIndex = roomState.currentPlayerIndex
-    state.arenaDice = roomState.arenaDice
-    state.turnState = roomState.turnState
-    state.message = roomState.message
-    state.winner = roomState.winner
-  }
-
-  const createOnlineRoom = (playerName: string) => {
-    initOnlineSocket()
-    socket!.emit('create_room', { playerName })
-  }
-
   const joinOnlineRoom = (roomCode: string, playerName: string) => {
-    initOnlineSocket()
-    socket!.emit('join_room', { roomCode, playerName })
+    const s = initOnlineSocket()
+    state.mode = 'online'
+    s.emit('join_room', {
+      roomCode,
+      playerName,
+      playerToken: getOrCreatePlayerToken()
+    })
+  }
+
+  const tryRejoinSavedRoom = (playerName?: string): boolean => {
+    try {
+      const savedRoom = sessionStorage.getItem(SESSION_ROOM_KEY)
+      if (!savedRoom) return false
+      const s = initOnlineSocket()
+      state.mode = 'online'
+      s.emit('join_room', {
+        roomCode: savedRoom,
+        playerName,
+        playerToken: getOrCreatePlayerToken()
+      })
+      return true
+    } catch (_e) {
+      return false
+    }
+  }
+
+  const updateRoomSettings = (settings: { maxPlayers?: number; strikeImpact?: boolean }) => {
+    if (socket && state.roomCode) {
+      socket.emit('update_room_settings', { roomCode: state.roomCode, ...settings })
+    }
+  }
+
+  const kickPlayer = (targetId: string | number) => {
+    if (socket && state.roomCode) {
+      socket.emit('kick_player', { roomCode: state.roomCode, targetId })
+    }
   }
 
   const startOnlineGame = () => {
@@ -366,12 +742,63 @@ export const useGame = () => {
     }
   }
 
-  const backToMenu = () => {
-    state.status = 'menu'
+  const restartOnlineGame = () => {
+    if (socket && state.roomCode) {
+      socket.emit('restart_game', { roomCode: state.roomCode })
+    }
   }
+
+  const backToOnlineLobby = () => {
+    if (socket && state.roomCode) {
+      socket.emit('back_to_lobby', { roomCode: state.roomCode })
+    }
+  }
+
+  const sendEmoji = (emoji: string) => {
+    if (state.mode === 'online' && socket && state.roomCode) {
+      socket.emit('send_emoji', { roomCode: state.roomCode, emoji })
+    }
+  }
+
+  const backToMenu = () => {
+    clearAllLocalTimers()
+    if (state.mode === 'online' && socket && state.roomCode) {
+      socket.emit('leave_room', { roomCode: state.roomCode })
+    }
+    try {
+      sessionStorage.removeItem(SESSION_ROOM_KEY)
+    } catch (_e) {}
+    state.status = 'menu'
+    state.roomCode = ''
+    state.arenaDice = []
+    state.players = []
+    state.winner = null
+    state.logs = []
+    state.floatingMsg = ''
+    state.matchedFaces = []
+  }
+
+  const activePlayer = computed(() => state.players[state.currentPlayerIndex])
+  const isAllIn = computed(() => state.arenaDice.length === 0)
+  const isHost = computed(() => state.mode !== 'online' || state.hostId === state.myPlayerId)
+  const isMyTurn = computed(() => {
+    const active = state.players[state.currentPlayerIndex]
+    if (!active || active.isEliminated) return false
+    if (state.mode === 'online') {
+      return active.id === state.myPlayerId
+    }
+    if (state.mode === 'ai') {
+      return active.id === 1
+    }
+    return true
+  })
 
   return {
     state,
+    emojiBubbles,
+    toastBanner,
+    socketConnected,
+    notify,
     startNewGame,
     startAiGame,
     rollAction,
@@ -379,8 +806,16 @@ export const useGame = () => {
     backToMenu,
     createOnlineRoom,
     joinOnlineRoom,
+    tryRejoinSavedRoom,
+    updateRoomSettings,
+    kickPlayer,
     startOnlineGame,
-    activePlayer: computed(() => state.players[state.currentPlayerIndex]),
-    isAllIn: computed(() => state.arenaDice.length === 0)
+    restartOnlineGame,
+    backToOnlineLobby,
+    sendEmoji,
+    activePlayer,
+    isAllIn,
+    isHost,
+    isMyTurn
   }
 }

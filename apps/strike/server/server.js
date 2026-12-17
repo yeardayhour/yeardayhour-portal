@@ -20,298 +20,662 @@ const io = new Server(httpServer, {
 const PORT = Number(process.env.PORT) || 80;
 
 // Dice faces: 2, 3, 4, 5, 6, 'X'
-const rollRandomDie = () => {
-  const faces = [2, 3, 4, 5, 6, 'X'];
-  return faces[Math.floor(Math.random() * faces.length)];
-};
+const FACES = [2, 3, 4, 5, 6, 'X'];
+const rollRandomDie = () => FACES[Math.floor(Math.random() * FACES.length)];
 
-// Rooms memory store
-const rooms = new Map();
-
-function generateRoomCode() {
-  return 'STRIKE-' + Math.floor(1000 + Math.random() * 9000);
+let dieSeq = 0;
+function createArenaDie(face, opts = {}) {
+  dieSeq = (dieSeq + 1) % 1000000;
+  return {
+    id: `d-${Date.now().toString(36)}-${dieSeq}`,
+    face,
+    isNew: Boolean(opts.isNew),
+    isBumped: Boolean(opts.isBumped),
+    isMatched: false,
+    isDestroyed: false
+  };
 }
 
-export function registerStrikeSockets(io) {
-io.on('connection', (socket) => {
-  console.log(`[Socket] Client connected: ${socket.id}`);
+function getStartingDiceCount(playerCount) {
+  if (playerCount <= 2) return 8;
+  if (playerCount === 3) return 7;
+  if (playerCount === 4) return 6;
+  return 5;
+}
 
-  // Create Online Room
-  socket.on('create_room', ({ playerName, maxPlayers = 4 }) => {
-    const roomCode = generateRoomCode();
-    const roomState = {
-      code: roomCode,
-      status: 'waiting', // waiting, playing, gameover
-      hostId: socket.id,
-      maxPlayers,
-      players: [
-        {
-          id: socket.id,
-          name: playerName || 'Player 1',
-          diceCount: 0,
-          isEliminated: false,
-          isHost: true,
-          ready: true
-        }
-      ],
-      currentPlayerIndex: 0,
-      arenaDice: [],
-      turnState: 'waiting_to_roll',
-      message: '새로운 방이 생성되었습니다. 플레이어를 대기 중입니다.',
-      winner: null
-    };
+// Rooms memory store & non-serialized timers
+const rooms = new Map();
+const roomTimers = new Map();
+const disconnectTimers = new Map();
 
-    rooms.set(roomCode, roomState);
-    socket.join(roomCode);
+function clearRoomTimer(roomCode) {
+  const t = roomTimers.get(roomCode);
+  if (t) {
+    clearTimeout(t);
+    roomTimers.delete(roomCode);
+  }
+}
 
-    socket.emit('room_created', { roomCode, roomState });
-    console.log(`[Room] ${roomCode} created by ${playerName}`);
+function scheduleRoomTimer(roomCode, fn, delay) {
+  clearRoomTimer(roomCode);
+  const t = setTimeout(() => {
+    roomTimers.delete(roomCode);
+    fn();
+  }, delay);
+  roomTimers.set(roomCode, t);
+}
+
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 4; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  const code = `STRIKE-${suffix}`;
+  return rooms.has(code) ? generateRoomCode() : code;
+}
+
+function pushLog(room, text) {
+  if (!room.logs) room.logs = [];
+  room.logs.unshift({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    text
+  });
+  if (room.logs.length > 8) {
+    room.logs.length = 8;
+  }
+}
+
+function sanitizeName(raw, fallback) {
+  const cleaned = typeof raw === 'string' ? raw.trim().slice(0, 16) : '';
+  return cleaned || fallback;
+}
+
+function cleanArenaFlags(room) {
+  room.arenaDice.forEach((d) => {
+    d.isNew = false;
+    d.isBumped = false;
+    d.isMatched = false;
+    d.isDestroyed = false;
+  });
+}
+
+function setupRoundState(room) {
+  clearRoomTimer(room.code);
+  const dicePerPlayer = getStartingDiceCount(room.players.length);
+
+  room.players.forEach((p) => {
+    p.diceCount = dicePerPlayer;
+    p.isEliminated = false;
   });
 
-  // Join Room
-  socket.on('join_room', ({ roomCode, playerName }) => {
-    const code = roomCode.toUpperCase().trim();
-    const room = rooms.get(code);
+  room.currentPlayerIndex = 0;
+  room.status = 'playing';
+  room.winner = null;
+  room.matchedFaces = [];
+  room.floatingMsg = '';
+  room.logs = [];
 
-    if (!room) {
-      return socket.emit('error_msg', '존재하지 않는 방 코드입니다.');
-    }
-    if (room.status !== 'waiting') {
-      return socket.emit('error_msg', '이미 게임이 진행 중인 방입니다.');
-    }
-    if (room.players.length >= room.maxPlayers) {
-      return socket.emit('error_msg', '방 정원이 초과되었습니다.');
-    }
+  // Initial Arena Die (2..6, never X)
+  let initialFace = rollRandomDie();
+  while (initialFace === 'X') {
+    initialFace = rollRandomDie();
+  }
+  room.arenaDice = [createArenaDie(initialFace, { isNew: true })];
+  room.turnState = 'waiting_to_roll';
+  room.message = `${room.players[0].name} 님의 순서입니다. 주사위를 굴리세요!`;
+  pushLog(room, `라운드 시작 · 초기 주사위 [${initialFace}]`);
+}
 
-    const newPlayer = {
-      id: socket.id,
-      name: playerName || `Player ${room.players.length + 1}`,
-      diceCount: 0,
-      isEliminated: false,
-      isHost: false,
-      ready: true
-    };
+export function registerStrikeSockets(ioInstance) {
+  ioInstance.on('connection', (socket) => {
+    // Create Online Room
+    socket.on('create_room', ({ playerName, maxPlayers = 4, strikeImpact = true, playerToken }) => {
+      const clampedMax = Math.min(5, Math.max(2, Number(maxPlayers) || 4));
+      const roomCode = generateRoomCode();
+      const token = playerToken || socket.id;
 
-    room.players.push(newPlayer);
-    socket.join(code);
+      const roomState = {
+        code: roomCode,
+        status: 'waiting', // waiting, playing, gameover
+        hostId: socket.id,
+        maxPlayers: clampedMax,
+        strikeImpact: Boolean(strikeImpact),
+        players: [
+          {
+            id: socket.id,
+            token,
+            name: sanitizeName(playerName, 'Player 1'),
+            diceCount: 0,
+            isEliminated: false,
+            isHost: true,
+            connected: true
+          }
+        ],
+        currentPlayerIndex: 0,
+        arenaDice: [],
+        turnState: 'waiting_to_roll',
+        matchedFaces: [],
+        floatingMsg: '',
+        logs: [],
+        message: '새로운 방이 생성되었습니다. 친구를 초대해 보세요!',
+        winner: null
+      };
 
-    io.to(code).emit('room_updated', room);
-    console.log(`[Room] ${playerName} joined ${code}`);
-  });
+      rooms.set(roomCode, roomState);
+      socket.join(roomCode);
+      socket.data.roomCode = roomCode;
+      socket.data.playerToken = token;
 
-  // Start Game (Host only)
-  socket.on('start_game', ({ roomCode }) => {
-    const room = rooms.get(roomCode);
-    if (!room || room.hostId !== socket.id) return;
-    if (room.players.length < 2) {
-      return socket.emit('error_msg', '최소 2명 이상의 플레이어가 필요합니다.');
-    }
-
-    const playerCount = room.players.length;
-    const dicePerPlayer = playerCount === 2 ? 8 : playerCount === 3 ? 7 : 6;
-
-    room.players.forEach(p => {
-      p.diceCount = dicePerPlayer;
-      p.isEliminated = false;
+      socket.emit('room_created', { roomCode, roomState, myPlayerId: socket.id });
     });
 
-    room.currentPlayerIndex = 0;
-    room.status = 'playing';
-    room.winner = null;
+    // Join Room
+    socket.on('join_room', ({ roomCode, playerName, playerToken }) => {
+      const code = typeof roomCode === 'string' ? roomCode.toUpperCase().trim() : '';
+      const room = rooms.get(code);
 
-    // Initial Arena Die (cannot be X)
-    let initialDie = rollRandomDie();
-    while (initialDie === 'X') {
-      initialDie = rollRandomDie();
-    }
-    room.arenaDice = [initialDie];
-    room.turnState = 'waiting_to_roll';
-    room.message = `${room.players[0].name}의 순서입니다. 주사위를 굴리세요!`;
+      if (!room) {
+        return socket.emit('error_msg', '존재하지 않는 방 코드입니다.');
+      }
 
-    io.to(roomCode).emit('game_started', room);
-  });
+      const token = playerToken || socket.id;
+      const existingPlayer = room.players.find((p) => p.token === token);
 
-  // Roll Die Action
-  socket.on('roll_action', ({ roomCode }) => {
-    const room = rooms.get(roomCode);
-    if (!room || room.status !== 'playing') return;
-
-    const activePlayer = room.players[room.currentPlayerIndex];
-    if (activePlayer.id !== socket.id) {
-      return socket.emit('error_msg', '당신의 턴이 아닙니다!');
-    }
-    if (activePlayer.diceCount <= 0) return;
-
-    let rolledFace = rollRandomDie();
-    let isAllIn = room.arenaDice.length === 0;
-
-    if (isAllIn) {
-      // ALL IN mode: Roll all remaining dice
-      const count = activePlayer.diceCount;
-      activePlayer.diceCount = 0;
-      const newDice = Array.from({ length: count }).map(() => rollRandomDie());
-      room.arenaDice.push(...newDice);
-      room.message = `🔥 ${activePlayer.name} 님이 올인(ALL IN)을 시도합니다!`;
-
-      // Evaluate after rolling animation
-      setTimeout(() => evaluateServerArena(io, room, roomCode, activePlayer), 1500);
-    } else {
-      // Single die throw
-      activePlayer.diceCount--;
-      room.arenaDice.push(rolledFace);
-      room.message = `🎲 ${activePlayer.name} 님이 주사위를 던졌습니다!`;
-
-      // Evaluate after rolling animation
-      setTimeout(() => evaluateServerArena(io, room, roomCode, activePlayer), 1200);
-    }
-
-    room.turnState = 'evaluating';
-    io.to(roomCode).emit('dice_rolled', { roomState: room, rolledFace, isAllIn });
-  });
-
-  // Pass Turn Action
-  socket.on('pass_turn', ({ roomCode }) => {
-    const room = rooms.get(roomCode);
-    if (!room || room.status !== 'playing') return;
-
-    const activePlayer = room.players[room.currentPlayerIndex];
-    if (activePlayer.id !== socket.id) return;
-    if (room.turnState !== 'can_pass_or_roll') return;
-
-    room.message = `${activePlayer.name} 님이 턴을 넘겼습니다.`;
-    serverNextTurn(io, room, roomCode);
-  });
-
-  // Reaction / Chat Emoji
-  socket.on('send_emoji', ({ roomCode, emoji }) => {
-    const room = rooms.get(roomCode);
-    if (!room) return;
-    const player = room.players.find(p => p.id === socket.id);
-    if (player) {
-      io.to(roomCode).emit('emoji_received', { playerId: socket.id, playerName: player.name, emoji });
-    }
-  });
-
-  // Disconnect
-  socket.on('disconnect', () => {
-    console.log(`[Socket] Client disconnected: ${socket.id}`);
-    for (const [code, room] of rooms.entries()) {
-      const idx = room.players.findIndex(p => p.id === socket.id);
-      if (idx !== -1) {
-        room.players.splice(idx, 1);
-        if (room.players.length === 0) {
-          rooms.delete(code);
-        } else {
-          if (room.hostId === socket.id) {
-            room.hostId = room.players[0].id;
-            room.players[0].isHost = true;
-          }
-          io.to(code).emit('room_updated', room);
+      if (existingPlayer) {
+        const dtKey = `${code}:${token}`;
+        const pendingDisconnect = disconnectTimers.get(dtKey);
+        if (pendingDisconnect) {
+          clearTimeout(pendingDisconnect);
+          disconnectTimers.delete(dtKey);
         }
+
+        const wasHost = room.hostId === existingPlayer.id || existingPlayer.isHost;
+        existingPlayer.id = socket.id;
+        existingPlayer.connected = true;
+        if (playerName) {
+          existingPlayer.name = sanitizeName(playerName, existingPlayer.name);
+        }
+        if (wasHost) {
+          room.hostId = socket.id;
+          existingPlayer.isHost = true;
+        }
+
+        socket.join(code);
+        socket.data.roomCode = code;
+        socket.data.playerToken = token;
+        socket.emit('room_rejoined', { roomCode: code, roomState: room, myPlayerId: socket.id });
+        ioInstance.to(code).emit('room_updated', room);
+        return;
+      }
+
+      if (room.status !== 'waiting') {
+        return socket.emit('error_msg', '이미 게임이 진행 중인 방입니다.');
+      }
+      if (room.players.length >= room.maxPlayers) {
+        return socket.emit('error_msg', `방 정원(${room.maxPlayers}명)이 가득 찼습니다.`);
+      }
+
+      const newPlayer = {
+        id: socket.id,
+        token,
+        name: sanitizeName(playerName, `Player ${room.players.length + 1}`),
+        diceCount: 0,
+        isEliminated: false,
+        isHost: false,
+        connected: true
+      };
+
+      room.players.push(newPlayer);
+      socket.join(code);
+      socket.data.roomCode = code;
+      socket.data.playerToken = token;
+
+      socket.emit('room_joined', { roomCode: code, roomState: room, myPlayerId: socket.id });
+      ioInstance.to(code).emit('room_updated', room);
+    });
+
+    // Update Room Settings (Host only, in waiting lobby)
+    socket.on('update_room_settings', ({ roomCode, maxPlayers, strikeImpact }) => {
+      const room = rooms.get(roomCode);
+      if (!room || room.hostId !== socket.id || room.status !== 'waiting') return;
+
+      if (typeof maxPlayers !== 'undefined') {
+        const clamped = Math.min(5, Math.max(Math.max(2, room.players.length), Number(maxPlayers) || 4));
+        room.maxPlayers = clamped;
+      }
+      if (typeof strikeImpact !== 'undefined') {
+        room.strikeImpact = Boolean(strikeImpact);
+      }
+
+      ioInstance.to(roomCode).emit('room_updated', room);
+    });
+
+    // Kick Player (Host only, in waiting lobby)
+    socket.on('kick_player', ({ roomCode, targetId }) => {
+      const room = rooms.get(roomCode);
+      if (!room || room.hostId !== socket.id || room.status !== 'waiting') return;
+      if (targetId === socket.id) return;
+
+      const idx = room.players.findIndex((p) => p.id === targetId);
+      if (idx === -1) return;
+
+      const [removed] = room.players.splice(idx, 1);
+      const targetSocket = ioInstance.sockets.sockets.get(removed.id);
+      if (targetSocket) {
+        targetSocket.leave(roomCode);
+        targetSocket.emit('kicked_from_room', '방장에 의해 대기실에서 내보내졌습니다.');
+      }
+      ioInstance.to(roomCode).emit('room_updated', room);
+    });
+
+    // Start Game (Host only)
+    socket.on('start_game', ({ roomCode }) => {
+      const room = rooms.get(roomCode);
+      if (!room || room.hostId !== socket.id) return;
+      if (room.players.length < 2) {
+        return socket.emit('error_msg', '최소 2명 이상의 플레이어가 필요합니다.');
+      }
+
+      setupRoundState(room);
+      ioInstance.to(roomCode).emit('game_started', room);
+    });
+
+    // Restart Game in Same Room (Host only)
+    socket.on('restart_game', ({ roomCode }) => {
+      const room = rooms.get(roomCode);
+      if (!room || room.hostId !== socket.id) return;
+      if (room.players.length < 2) {
+        return socket.emit('error_msg', '게임을 시작하려면 최소 2명이 필요합니다.');
+      }
+
+      setupRoundState(room);
+      ioInstance.to(roomCode).emit('game_started', room);
+    });
+
+    // Return to Waiting Lobby (Host only)
+    socket.on('back_to_lobby', ({ roomCode }) => {
+      const room = rooms.get(roomCode);
+      if (!room || room.hostId !== socket.id) return;
+      clearRoomTimer(roomCode);
+      room.status = 'waiting';
+      room.arenaDice = [];
+      room.matchedFaces = [];
+      room.floatingMsg = '';
+      room.winner = null;
+      room.players.forEach((p) => {
+        p.diceCount = 0;
+        p.isEliminated = false;
+      });
+      room.message = '대기실로 돌아왔습니다.';
+      ioInstance.to(roomCode).emit('returned_to_lobby', room);
+    });
+
+    // Roll Die Action
+    socket.on('roll_action', ({ roomCode }) => {
+      const room = rooms.get(roomCode);
+      if (!room || room.status !== 'playing') return;
+      if (room.turnState === 'rolling' || room.turnState === 'resolving') return;
+
+      const activePlayer = room.players[room.currentPlayerIndex];
+      if (!activePlayer || activePlayer.id !== socket.id) {
+        return socket.emit('error_msg', '당신의 턴이 아닙니다!');
+      }
+      if (activePlayer.diceCount <= 0) return;
+
+      cleanArenaFlags(room);
+      room.matchedFaces = [];
+      room.floatingMsg = '';
+
+      const isAllIn = room.arenaDice.length === 0;
+      let bumpedFaceInfo = null;
+
+      if (isAllIn) {
+        const count = activePlayer.diceCount;
+        activePlayer.diceCount = 0;
+        const newDice = Array.from({ length: count }).map(() =>
+          createArenaDie(rollRandomDie(), { isNew: true })
+        );
+        room.arenaDice.push(...newDice);
+        room.message = `${activePlayer.name} 님이 남은 주사위 ${count}개를 모두 투기장에 던졌습니다! (ALL IN)`;
+        pushLog(room, `🔥 ${activePlayer.name} ALL IN (${count}개 투척)`);
+      } else {
+        // Optional Strike Collision on existing dice
+        if (room.strikeImpact && room.arenaDice.length > 0) {
+          const impactChance = Math.min(0.55, 0.22 + room.arenaDice.length * 0.06);
+          if (Math.random() < impactChance) {
+            const targetIdx = Math.floor(Math.random() * room.arenaDice.length);
+            const targetDie = room.arenaDice[targetIdx];
+            const prevFace = targetDie.face;
+            const nextFace = rollRandomDie();
+            targetDie.face = nextFace;
+            targetDie.isBumped = true;
+            bumpedFaceInfo = { prevFace, nextFace };
+          }
+        }
+
+        activePlayer.diceCount--;
+        const rolledFace = rollRandomDie();
+        room.arenaDice.push(createArenaDie(rolledFace, { isNew: true }));
+
+        if (bumpedFaceInfo) {
+          room.message = `충돌! 기존 [${bumpedFaceInfo.prevFace}] → [${bumpedFaceInfo.nextFace}] 굴절 · 새 주사위 [${rolledFace}]`;
+          pushLog(room, `💥 ${activePlayer.name} 투척 [${rolledFace}] (충돌: ${bumpedFaceInfo.prevFace}→${bumpedFaceInfo.nextFace})`);
+        } else {
+          room.message = `${activePlayer.name} 님이 주사위 [${rolledFace}]을(를) 던졌습니다!`;
+          pushLog(room, `🎲 ${activePlayer.name} 투척 [${rolledFace}]`);
+        }
+      }
+
+      room.turnState = 'rolling';
+      ioInstance.to(roomCode).emit('dice_rolled', {
+        roomState: room,
+        isAllIn,
+        hasImpact: Boolean(bumpedFaceInfo)
+      });
+
+      const rollDelay = isAllIn ? 1050 : 800;
+      scheduleRoomTimer(roomCode, () => evaluateServerArena(ioInstance, room, roomCode, activePlayer), rollDelay);
+    });
+
+    // Pass Turn Action
+    socket.on('pass_turn', ({ roomCode }) => {
+      const room = rooms.get(roomCode);
+      if (!room || room.status !== 'playing') return;
+
+      const activePlayer = room.players[room.currentPlayerIndex];
+      if (!activePlayer || activePlayer.id !== socket.id) return;
+      if (room.turnState !== 'can_pass_or_roll') return;
+
+      room.message = `${activePlayer.name} 님이 턴을 넘겼습니다.`;
+      pushLog(room, `⏭️ ${activePlayer.name} 턴 넘김`);
+      serverNextTurn(ioInstance, room, roomCode);
+    });
+
+    // Reaction / Quick Emoji
+    socket.on('send_emoji', ({ roomCode, emoji }) => {
+      const room = rooms.get(roomCode);
+      if (!room) return;
+      const player = room.players.find((p) => p.id === socket.id);
+      if (player && typeof emoji === 'string' && emoji.length <= 8) {
+        ioInstance.to(roomCode).emit('emoji_received', {
+          playerId: socket.id,
+          playerName: player.name,
+          emoji
+        });
+      }
+    });
+
+    // Intentional Leave Room
+    socket.on('leave_room', ({ roomCode }) => {
+      const code = roomCode || socket.data.roomCode;
+      if (!code) return;
+      removePlayerFromRoom(ioInstance, socket, code, true);
+    });
+
+    // Disconnect (grace period so mobile tab switches don't immediately drop players)
+    socket.on('disconnect', () => {
+      const code = socket.data.roomCode;
+      if (!code) return;
+      const room = rooms.get(code);
+      if (!room) return;
+
+      const player = room.players.find((p) => p.id === socket.id);
+      if (!player) return;
+
+      player.connected = false;
+      ioInstance.to(code).emit('room_updated', room);
+
+      const graceMs = room.status === 'playing' ? 45000 : 12000;
+      const dtKey = `${code}:${player.token}`;
+      const timer = setTimeout(() => {
+        disconnectTimers.delete(dtKey);
+        const currentRoom = rooms.get(code);
+        if (!currentRoom) return;
+        const p = currentRoom.players.find((item) => item.token === player.token);
+        if (p && !p.connected) {
+          removePlayerFromRoom(ioInstance, { id: p.id, leave: () => {} }, code, false);
+        }
+      }, graceMs);
+      disconnectTimers.set(dtKey, timer);
+    });
+  });
+}
+
+function removePlayerFromRoom(ioInstance, socket, code, intentional) {
+  const room = rooms.get(code);
+  if (!room) return;
+
+  const idx = room.players.findIndex((p) => p.id === socket.id);
+  if (idx === -1) return;
+
+  const [removed] = room.players.splice(idx, 1);
+  if (typeof socket.leave === 'function') {
+    socket.leave(code);
+  }
+
+  const dtKey = `${code}:${removed.token}`;
+  const pending = disconnectTimers.get(dtKey);
+  if (pending) {
+    clearTimeout(pending);
+    disconnectTimers.delete(dtKey);
+  }
+
+  if (room.players.length === 0) {
+    clearRoomTimer(code);
+    rooms.delete(code);
+    return;
+  }
+
+  if (room.hostId === removed.id) {
+    const nextHost = room.players.find((p) => p.connected) || room.players[0];
+    room.hostId = nextHost.id;
+    room.players.forEach((p) => {
+      p.isHost = p.id === nextHost.id;
+    });
+  }
+
+  if (room.status === 'playing') {
+    if (idx < room.currentPlayerIndex) {
+      room.currentPlayerIndex = Math.max(0, room.currentPlayerIndex - 1);
+    } else if (room.currentPlayerIndex >= room.players.length) {
+      room.currentPlayerIndex = 0;
+    }
+
+    pushLog(room, `${removed.name} 님이 방을 나갔습니다.`);
+
+    const activePlayers = room.players.filter((p) => !p.isEliminated);
+    if (activePlayers.length === 1) {
+      clearRoomTimer(code);
+      room.status = 'gameover';
+      room.winner = activePlayers[0];
+      room.message = `🏆 ${activePlayers[0].name} 님이 최종 우승하셨습니다!`;
+      ioInstance.to(code).emit('game_over', room);
+      return;
+    }
+
+    // If the active player left mid-turn, advance safely
+    if (idx === room.currentPlayerIndex || room.players[room.currentPlayerIndex]?.isEliminated) {
+      clearRoomTimer(code);
+      let nextIdx = room.currentPlayerIndex % room.players.length;
+      let guard = 0;
+      while (room.players[nextIdx].isEliminated && guard < room.players.length) {
+        nextIdx = (nextIdx + 1) % room.players.length;
+        guard++;
+      }
+      room.currentPlayerIndex = nextIdx;
+      room.turnState = 'waiting_to_roll';
+      const nextP = room.players[nextIdx];
+      room.message = room.arenaDice.length === 0
+        ? `투기장이 비었습니다! ${nextP.name} 님은 올인(ALL IN)해야 합니다.`
+        : `${nextP.name} 님의 차례입니다. 주사위를 굴리세요!`;
+      ioInstance.to(code).emit('turn_changed', room);
+      return;
+    }
+  } else if (intentional) {
+    room.message = `${removed.name} 님이 퇴장했습니다.`;
+  }
+
+  ioInstance.to(code).emit('room_updated', room);
+}
+
+// Server Arena Evaluation Logic (2-phase: visual highlight -> commit)
+function evaluateServerArena(ioInstance, room, roomCode, activePlayer) {
+  if (room.status !== 'playing') return;
+
+  cleanArenaFlags(room);
+
+  // Count matching numeric faces (2..6)
+  const counts = {};
+  let xRemovedCount = 0;
+  room.arenaDice.forEach((d) => {
+    if (d.face === 'X') {
+      xRemovedCount++;
+    } else {
+      counts[d.face] = (counts[d.face] || 0) + 1;
+    }
+  });
+
+  const matchedFacesList = [];
+  let matchedDiceCount = 0;
+
+  room.arenaDice.forEach((d) => {
+    if (d.face === 'X') {
+      d.isDestroyed = true;
+    } else if (counts[d.face] > 1) {
+      d.isMatched = true;
+      matchedDiceCount++;
+      if (!matchedFacesList.includes(d.face)) {
+        matchedFacesList.push(d.face);
       }
     }
   });
-});
-}
 
-// Server Arena Evaluation Logic
-function evaluateServerArena(io, room, roomCode, activePlayer) {
-  // 1. Remove 'X's
-  const initialCount = room.arenaDice.length;
-  room.arenaDice = room.arenaDice.filter(d => d !== 'X');
-  const xRemovedCount = initialCount - room.arenaDice.length;
+  room.matchedFaces = matchedFacesList;
 
-  // 2. Count matching faces
-  const counts = {};
-  room.arenaDice.forEach(d => {
-    counts[d] = (counts[d] || 0) + 1;
-  });
+  const commitEvaluation = () => {
+    if (room.status !== 'playing') return;
 
-  let matchedDiceCount = 0;
-  const remainingDice = [];
+    room.arenaDice = room.arenaDice.filter((d) => !d.isDestroyed && !d.isMatched);
+    room.matchedFaces = [];
 
-  room.arenaDice.forEach(d => {
-    if (counts[d] > 1) {
-      matchedDiceCount++;
+    if (matchedDiceCount > 0) {
+      activePlayer.diceCount += matchedDiceCount;
+      room.floatingMsg = `+${matchedDiceCount} MATCH!`;
+      room.message = `🎉 ${activePlayer.name} 님이 주사위 ${matchedDiceCount}개를 회수했습니다!`;
+      pushLog(room, `✨ ${activePlayer.name} +${matchedDiceCount}개 회수 (${matchedFacesList.join(', ')})`);
+
+      ioInstance.to(roomCode).emit('arena_evaluated', {
+        roomState: room,
+        matchedCount: matchedDiceCount,
+        xCount: xRemovedCount
+      });
+
+      scheduleRoomTimer(roomCode, () => {
+        serverNextTurn(ioInstance, room, roomCode);
+      }, 1100);
     } else {
-      remainingDice.push(d);
+      if (xRemovedCount > 0) {
+        room.floatingMsg = `✕ ${xRemovedCount}개 파괴`;
+        room.message = `'X' 주사위 ${xRemovedCount}개가 투기장에서 제거되었습니다.`;
+        pushLog(room, `💥 'X' ${xRemovedCount}개 제거됨`);
+      } else {
+        room.message = '일치하는 숫자가 없습니다.';
+      }
+
+      if (activePlayer.diceCount > 0) {
+        room.turnState = 'can_pass_or_roll';
+        ioInstance.to(roomCode).emit('arena_evaluated', {
+          roomState: room,
+          matchedCount: 0,
+          xCount: xRemovedCount
+        });
+      } else {
+        room.turnState = 'resolving';
+        ioInstance.to(roomCode).emit('arena_evaluated', {
+          roomState: room,
+          matchedCount: 0,
+          xCount: xRemovedCount
+        });
+        scheduleRoomTimer(roomCode, () => {
+          serverNextTurn(ioInstance, room, roomCode);
+        }, 1050);
+      }
     }
-  });
+  };
 
-  room.arenaDice = remainingDice;
-
-  if (matchedDiceCount > 0) {
-    activePlayer.diceCount += matchedDiceCount;
-    room.message = `🎉 ${activePlayer.name} 님이 주사위 ${matchedDiceCount}개 획득 성공! (+${matchedDiceCount})`;
-    io.to(roomCode).emit('arena_evaluated', { roomState: room, matchedCount: matchedDiceCount, xCount: xRemovedCount });
-    
-    setTimeout(() => {
-      serverNextTurn(io, room, roomCode);
-    }, 1800);
+  if (xRemovedCount > 0 || matchedDiceCount > 0) {
+    room.turnState = 'resolving';
+    if (matchedDiceCount > 0) {
+      room.floatingMsg = `+${matchedDiceCount} MATCH!`;
+      room.message = `매칭 성공! [${matchedFacesList.join(', ')}] 주사위 ${matchedDiceCount}개를 회수합니다.`;
+    } else {
+      room.floatingMsg = `✕ ${xRemovedCount}개 파괴`;
+      room.message = `'X' 주사위 ${xRemovedCount}개가 파괴됩니다!`;
+    }
+    ioInstance.to(roomCode).emit('arena_resolving', {
+      roomState: room,
+      matchedCount: matchedDiceCount,
+      xCount: xRemovedCount
+    });
+    scheduleRoomTimer(roomCode, commitEvaluation, 750);
   } else {
-    if (xRemovedCount > 0) {
-      room.message = `💥 'X' 주사위 ${xRemovedCount}개가 파괴되었습니다!`;
-    } else {
-      room.message = `⚡ 일치하는 숫자가 없습니다!`;
-    }
-
-    if (activePlayer.diceCount > 0) {
-      room.turnState = 'can_pass_or_roll';
-    } else {
-      setTimeout(() => {
-        serverNextTurn(io, room, roomCode);
-      }, 1500);
-    }
-
-    io.to(roomCode).emit('arena_evaluated', { roomState: room, matchedCount: 0, xCount: xRemovedCount });
+    commitEvaluation();
   }
 }
 
-function serverNextTurn(io, room, roomCode) {
+function serverNextTurn(ioInstance, room, roomCode) {
+  if (room.status !== 'playing') return;
+
   const currentPlayer = room.players[room.currentPlayerIndex];
-  if (currentPlayer.diceCount <= 0 && !currentPlayer.isEliminated) {
+  if (currentPlayer && currentPlayer.diceCount <= 0 && !currentPlayer.isEliminated) {
     currentPlayer.isEliminated = true;
-    room.message = `💀 ${currentPlayer.name} 님이 모든 주사위를 잃고 탈락했습니다!`;
+    room.message = `${currentPlayer.name} 님이 모든 주사위를 잃고 탈락했습니다.`;
+    pushLog(room, `💀 ${currentPlayer.name} 탈락`);
   }
 
-  // Check Winner
-  const activePlayers = room.players.filter(p => !p.isEliminated);
+  const activePlayers = room.players.filter((p) => !p.isEliminated);
   if (activePlayers.length === 1) {
     room.status = 'gameover';
     room.winner = activePlayers[0];
-    room.message = `🏆 ${activePlayers[0].name} 님이 최종 우승하셨습니다!`;
-    return io.to(roomCode).emit('game_over', room);
+    room.floatingMsg = '';
+    room.message = `🏆 ${activePlayers[0].name} 님이 최종 우승했습니다!`;
+    pushLog(room, `🏆 ${activePlayers[0].name} 최종 우승!`);
+    return ioInstance.to(roomCode).emit('game_over', room);
   } else if (activePlayers.length === 0) {
     room.status = 'gameover';
     room.winner = null;
+    room.floatingMsg = '';
     room.message = '무승부! 모든 플레이어가 탈락했습니다.';
-    return io.to(roomCode).emit('game_over', room);
+    return ioInstance.to(roomCode).emit('game_over', room);
   }
 
-  // Move to next active player
   let nextIdx = (room.currentPlayerIndex + 1) % room.players.length;
-  while (room.players[nextIdx].isEliminated && nextIdx !== room.currentPlayerIndex) {
+  let guard = 0;
+  while (room.players[nextIdx].isEliminated && guard < room.players.length) {
     nextIdx = (nextIdx + 1) % room.players.length;
+    guard++;
   }
 
   room.currentPlayerIndex = nextIdx;
   room.turnState = 'waiting_to_roll';
+  room.matchedFaces = [];
+  room.floatingMsg = '';
   const nextPlayer = room.players[room.currentPlayerIndex];
 
   if (room.arenaDice.length === 0) {
-    room.message = `🔥 경기장이 비었습니다! ${nextPlayer.name} 님은 올인(ALL IN)해야 합니다!`;
+    room.message = `투기장이 비었습니다! ${nextPlayer.name} 님은 남은 주사위를 모두 던져야 합니다 (ALL IN).`;
   } else {
-    room.message = `🎲 ${nextPlayer.name} 님의 차례입니다. 주사위를 굴리세요!`;
+    room.message = `${nextPlayer.name} 님의 차례입니다. 주사위를 굴리세요!`;
   }
 
-  io.to(roomCode).emit('turn_changed', room);
+  ioInstance.to(roomCode).emit('turn_changed', room);
 }
 
 const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMainModule) {
   registerStrikeSockets(io);
 
-  // Serve Static Frontend
   const distPath = path.join(__dirname, '../dist');
   app.use('/strike', express.static(distPath));
   app.use(express.static(distPath));
