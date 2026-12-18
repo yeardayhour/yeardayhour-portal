@@ -2,12 +2,14 @@ import * as CANNON from 'cannon-es';
 
 export const ARENA_RADIUS = 3.2;
 export const SAFE_INNER_RADIUS = 2.45;
+export const MAX_TARGET_RADIUS = 2.25;
 export const DIE_SIZE = 0.84;
 export const DIE_HALF = DIE_SIZE * 0.5;
+export const GRAVITY_Y = -21;
 export const FIXED_DT = 1 / 60;
-export const MAX_SIM_STEPS = 220;
+export const MAX_SIM_STEPS = 240;
 
-// Local face normals matching Three.js BoxGeometry material order: [+X, -X, +Y, -Y, +Z, -Z]
+// Local face normals matching Three.js BoxGeometry material array order: [+X, -X, +Y, -Y, +Z, -Z]
 export const FACE_NORMALS = [
   { face: 5, nx: 1, ny: 0, nz: 0 },
   { face: 2, nx: -1, ny: 0, nz: 0 },
@@ -28,15 +30,60 @@ export function createSeededRng(seed) {
   };
 }
 
+export function clampTargetPoint(targetX, targetZ) {
+  let tx = Number.isFinite(Number(targetX)) ? Number(targetX) : 0;
+  let tz = Number.isFinite(Number(targetZ)) ? Number(targetZ) : 0;
+  const r = Math.hypot(tx, tz);
+  if (r > MAX_TARGET_RADIUS) {
+    const s = MAX_TARGET_RADIUS / r;
+    tx *= s;
+    tz *= s;
+  }
+  return { tx, tz };
+}
+
+export function computeBallisticLaunch(targetX, targetZ, power) {
+  const { tx, tz } = clampTargetPoint(targetX, targetZ);
+  const clampedPower = Math.max(0.15, Math.min(1.0, Number(power) || 0.72));
+
+  // Thrower's hand sits cleanly inside the upper front rim (+Z) with zero wall overlap
+  const startX = Math.max(-1.15, Math.min(1.15, tx * 0.42));
+  const startZ = Math.sqrt(Math.max(1.85, 2.28 * 2.28 - startX * startX));
+  const startY = 1.24;
+
+  const dx = tx - startX;
+  const dz = tz - startZ;
+  const dist = Math.max(0.45, Math.hypot(dx, dz));
+  const ux = dx / dist;
+  const uz = dz / dist;
+
+  // Gentle (0.15) lobs high; hard strike (1.0) fires a low, fast drive straight into standing dice
+  const tBase = 0.56 - clampedPower * 0.37;
+  const flightTime = Math.max(0.16, tBase * (0.62 + dist / 3.8));
+  const impactY = DIE_HALF + 0.04;
+
+  // Compensate for linearDamping=0.08 over flightTime
+  const dragBoost = 1 + 0.045 * flightTime;
+  const horizSpeed = (dist / flightTime) * dragBoost;
+  const vy = (impactY - startY - 0.5 * GRAVITY_Y * flightTime * flightTime) / flightTime;
+
+  return {
+    startPos: { x: startX, y: startY, z: startZ },
+    targetPos: { x: tx, y: impactY, z: tz },
+    dir: { x: ux, z: uz },
+    vel: { x: ux * horizSpeed, y: vy, z: uz * horizSpeed },
+    flightTime,
+    clampedPower
+  };
+}
+
 export function readTopFace(q) {
-  // Compute world Y component of each local face normal rotated by quaternion q
   const { x, y, z, w } = q;
   let bestFace = 'X';
   let bestY = -Infinity;
 
   for (let i = 0; i < FACE_NORMALS.length; i++) {
     const f = FACE_NORMALS[i];
-    // q * v * q^-1 -> Y component only:
     const ix = w * f.nx + y * f.nz - z * f.ny;
     const iy = w * f.ny + z * f.nx - x * f.nz;
     const iz = w * f.nz + x * f.ny - y * f.nx;
@@ -52,7 +99,6 @@ export function readTopFace(q) {
 }
 
 export function quaternionForFace(face, yaw = 0) {
-  // Base rotation aligning requested face normal with +Y
   const base = new CANNON.Quaternion();
   switch (face) {
     case 'X':
@@ -84,7 +130,7 @@ export function quaternionForFace(face, yaw = 0) {
 
 export function createArenaBowlWorld() {
   const world = new CANNON.World({
-    gravity: new CANNON.Vec3(0, -28, 0)
+    gravity: new CANNON.Vec3(0, GRAVITY_Y, 0)
   });
   world.broadphase = new CANNON.SAPBroadphase(world);
   world.allowSleep = false;
@@ -95,20 +141,20 @@ export function createArenaBowlWorld() {
 
   world.addContactMaterial(
     new CANNON.ContactMaterial(dieMat, feltMat, {
-      friction: 0.48,
-      restitution: 0.34
+      friction: 0.34,
+      restitution: 0.40
     })
   );
   world.addContactMaterial(
     new CANNON.ContactMaterial(dieMat, wallMat, {
-      friction: 0.24,
-      restitution: 0.62
+      friction: 0.20,
+      restitution: 0.68
     })
   );
   world.addContactMaterial(
     new CANNON.ContactMaterial(dieMat, dieMat, {
-      friction: 0.22,
-      restitution: 0.72
+      friction: 0.28,
+      restitution: 0.86
     })
   );
 
@@ -121,28 +167,26 @@ export function createArenaBowlWorld() {
   floorBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
   world.addBody(floorBody);
 
-  // Sloped circular stadium bowl walls + tall containment rim
+  // Sloped circular stadium bowl walls matching visual LatheGeometry (r >= 3.16)
   const segments = 28;
-  const wallSlopeShape = new CANNON.Box(new CANNON.Vec3(0.45, 0.75, 0.52));
-  const rimVerticalShape = new CANNON.Box(new CANNON.Vec3(0.25, 2.2, 0.55));
+  const wallSlopeShape = new CANNON.Box(new CANNON.Vec3(0.22, 0.74, 0.48));
+  const rimVerticalShape = new CANNON.Box(new CANNON.Vec3(0.22, 2.2, 0.52));
 
   for (let i = 0; i < segments; i++) {
     const theta = (i / segments) * Math.PI * 2;
     const cos = Math.cos(theta);
     const sin = Math.sin(theta);
 
-    // Angled inner ramp
-    const slopeRadius = ARENA_RADIUS - 0.12;
+    const slopeRadius = ARENA_RADIUS + 0.26;
     const slopeBody = new CANNON.Body({ mass: 0, material: wallMat });
     slopeBody.addShape(wallSlopeShape);
-    slopeBody.position.set(cos * slopeRadius, 0.32, sin * slopeRadius);
+    slopeBody.position.set(cos * slopeRadius, 0.42, sin * slopeRadius);
     const qYaw = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(0, 1, 0), -theta);
-    const qTilt = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(0, 0, 1), 0.58);
+    const qTilt = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(0, 0, 1), -0.35);
     slopeBody.quaternion = qYaw.mult(qTilt);
     world.addBody(slopeBody);
 
-    // Outer containment barrier so fast dice rebound cleanly back into the bowl
-    const rimRadius = ARENA_RADIUS + 0.38;
+    const rimRadius = ARENA_RADIUS + 0.58;
     const rimBody = new CANNON.Body({ mass: 0, material: wallMat });
     rimBody.addShape(rimVerticalShape);
     rimBody.position.set(cos * rimRadius, 1.9, sin * rimRadius);
@@ -150,13 +194,12 @@ export function createArenaBowlWorld() {
     world.addBody(rimBody);
   }
 
-  // Safety ceiling so even max-power vertical ricochets stay inside the bowl
   const ceilingBody = new CANNON.Body({
     mass: 0,
     material: wallMat,
     shape: new CANNON.Plane()
   });
-  ceilingBody.position.set(0, 4.4, 0);
+  ceilingBody.position.set(0, 4.5, 0);
   ceilingBody.quaternion.setFromEuler(Math.PI / 2, 0, 0);
   world.addBody(ceilingBody);
 
@@ -166,46 +209,47 @@ export function createArenaBowlWorld() {
 export function buildLaunchStates({
   existingDice,
   newDiceIds,
-  aimAngle,
-  power,
+  targetX = 0,
+  targetZ = 0,
+  power = 0.72,
   seed
 }) {
   const rng = createSeededRng(seed);
-  const clampedPower = Math.max(0.35, Math.min(1.0, Number(power) || 0.72));
+  const ballistic = computeBallisticLaunch(targetX, targetZ, power);
+  const { startPos, dir, vel, clampedPower } = ballistic;
   const count = newDiceIds.length;
-  const baseLaunchR = count > 1 ? 2.15 : 2.35;
+  const perpX = -dir.z;
+  const perpZ = dir.x;
 
-  const dirX = Math.cos(aimAngle);
-  const dirZ = Math.sin(aimAngle);
-  const perpX = -dirZ;
-  const perpZ = dirX;
-
-  // Spread newly thrown dice neatly behind the rim so multi-dice throws don't overlap
+  const faces = [2, 3, 4, 5, 6, 'X'];
   const launchStates = [];
+
   for (let i = 0; i < count; i++) {
     const lateralIndex = count === 1 ? 0 : i - (count - 1) / 2;
     const lateralOffset = count === 1
-      ? (rng() - 0.5) * 0.35
-      : lateralIndex * 0.92 + (rng() - 0.5) * 0.16;
-    const radialJitter = (rng() - 0.5) * 0.25;
+      ? (rng() - 0.5) * 0.14
+      : lateralIndex * 0.78 + (rng() - 0.5) * 0.16;
+    const radialJitter = count === 1 ? 0 : (rng() - 0.5) * 0.24;
 
-    const px = -dirX * (baseLaunchR + radialJitter) + perpX * lateralOffset;
-    const pz = -dirZ * (baseLaunchR + radialJitter) + perpZ * lateralOffset;
-    const py = 1.45 + (i % 2) * 0.55 + rng() * 0.22;
+    const px = startPos.x - dir.x * radialJitter + perpX * lateralOffset;
+    const pz = startPos.z - dir.z * radialJitter + perpZ * lateralOffset;
+    const py = startPos.y + (count > 1 ? (i % 2) * 0.42 + rng() * 0.18 : 0);
 
-    const speed = (6.8 + clampedPower * 4.9) * (0.94 + rng() * 0.14);
-    const vx = dirX * speed + perpX * (rng() - 0.5) * 1.4;
-    const vz = dirZ * speed + perpZ * (rng() - 0.5) * 1.4;
-    const vy = -1.6 + rng() * 1.8;
+    // Tight aim precision on single throws; wider spread on ALL IN multi-dice throws
+    const lateralSpread = count === 1 ? (rng() - 0.5) * 0.48 : (rng() - 0.5) * 2.1;
+    const speedScale = count === 1 ? 0.97 + rng() * 0.06 : 0.9 + rng() * 0.2;
+    const vx = vel.x * speedScale + perpX * lateralSpread;
+    const vz = vel.z * speedScale + perpZ * lateralSpread;
+    const vy = vel.y + (count === 1 ? (rng() - 0.5) * 0.3 : (rng() - 0.5) * 1.1);
 
-    const randomFace = [2, 3, 4, 5, 6, 'X'][Math.floor(rng() * 6)];
+    const randomFace = faces[Math.floor(rng() * 6)];
     const quat = quaternionForFace(randomFace, rng() * Math.PI * 2);
 
-    const spinMag = 10 + clampedPower * 9;
+    const spinMag = 7 + clampedPower * 16;
     const angVel = {
-      x: (dirZ * spinMag) + (rng() - 0.5) * 9,
+      x: dir.z * spinMag + (rng() - 0.5) * 8,
       y: (rng() - 0.5) * 10,
-      z: (-dirX * spinMag) + (rng() - 0.5) * 9
+      z: -dir.x * spinMag + (rng() - 0.5) * 8
     };
 
     launchStates.push({
@@ -223,7 +267,7 @@ export function buildLaunchStates({
       return { id: d.id, pos: d.pos, quat: d.quat, prevFace: d.face };
     }
     const a = (idx / Math.max(1, existingDice.length)) * Math.PI * 2 + 0.35;
-    const r = existingDice.length === 1 ? 0.15 : 1.05;
+    const r = existingDice.length === 1 ? 0.0 : 1.05;
     return {
       id: d.id,
       pos: { x: Math.cos(a) * r, y: DIE_HALF + 0.02, z: Math.sin(a) * r },
@@ -235,11 +279,59 @@ export function buildLaunchStates({
   return { launchStates, existingPoses };
 }
 
+export function applyDeterministicDieCollisionImpulse(bodyA, bodyB, impactSpeed, currentStep, lastStepMap, strikeImpact) {
+  if (!strikeImpact) return;
+  if (impactSpeed < 2.8) return;
+  if (bodyA.mass === 0 || bodyB.mass === 0) return;
+
+  const lastA = lastStepMap.get(bodyA.id) ?? -99;
+  const lastB = lastStepMap.get(bodyB.id) ?? -99;
+  if (currentStep - lastA < 8 && currentStep - lastB < 8) return;
+
+  lastStepMap.set(bodyA.id, currentStep);
+  lastStepMap.set(bodyB.id, currentStep);
+
+  // Direction from A to B in XZ plane
+  let dx = bodyB.position.x - bodyA.position.x;
+  let dz = bodyB.position.z - bodyA.position.z;
+  const len = Math.max(0.05, Math.hypot(dx, dz));
+  dx /= len;
+  dz /= len;
+
+  // Tangent axis (pitch/roll axis causing dice to tip over onto new faces)
+  const tx = -dz;
+  const tz = dx;
+
+  // Gentle drop (< 5.8 m/s) relies on natural bounce; hard strike (8-13 m/s) pops & tumbles strongly
+  const strength = Math.max(0, Math.min(1.65, (impactSpeed - 5.8) / 3.6));
+  if (strength <= 0.04) return;
+
+  const popY = 1.6 + strength * 2.9;
+  const spinTorque = 6.5 + strength * 12.5;
+  const pushXZ = 0.7 + strength * 1.45;
+
+  // Give both dice symmetric upward hop + opposite roll torque + scatter push
+  bodyB.velocity.y = Math.max(bodyB.velocity.y, 0.5) + popY;
+  bodyB.velocity.x += dx * pushXZ;
+  bodyB.velocity.z += dz * pushXZ;
+  bodyB.angularVelocity.x += tx * spinTorque + dx * 3.5;
+  bodyB.angularVelocity.z += tz * spinTorque + dz * 3.5;
+  bodyB.angularVelocity.y += strength * 4.5;
+
+  bodyA.velocity.y = Math.max(bodyA.velocity.y, 0.4) + popY * 0.92;
+  bodyA.velocity.x -= dx * pushXZ * 0.95;
+  bodyA.velocity.z -= dz * pushXZ * 0.95;
+  bodyA.angularVelocity.x -= tx * spinTorque * 0.92 - dx * 2.8;
+  bodyA.angularVelocity.z -= tz * spinTorque * 0.92 - dz * 2.8;
+  bodyA.angularVelocity.y -= strength * 3.6;
+}
+
 export function simulateServerThrow({
   existingDice,
   newDiceIds,
-  aimAngle,
-  power,
+  targetX = 0,
+  targetZ = 0,
+  power = 0.72,
   strikeImpact,
   seed
 }) {
@@ -247,24 +339,46 @@ export function simulateServerThrow({
   const { launchStates, existingPoses } = buildLaunchStates({
     existingDice,
     newDiceIds,
-    aimAngle,
+    targetX,
+    targetZ,
     power,
     seed
   });
 
   const dieShape = new CANNON.Box(new CANNON.Vec3(DIE_HALF, DIE_HALF, DIE_HALF));
   const tracked = [];
+  const dieBodyIds = new Set();
+  const bodyById = new Map();
+  const lastImpulseStep = new Map();
+  const pendingImpulses = [];
+  let currentStep = 0;
+
+  const attachDiePhysics = (body) => {
+    body.addEventListener('collide', (ev) => {
+      if (!dieBodyIds.has(ev.body.id)) return;
+      if (body.id >= ev.body.id) return;
+      const other = bodyById.get(ev.body.id);
+      if (!other) return;
+      const impact = Math.abs(ev.contact.getImpactVelocityAlongNormal());
+      if (impact >= 2.8) {
+        pendingImpulses.push({ a: body, b: other, impact });
+      }
+    });
+  };
 
   for (const ex of existingPoses) {
     const body = new CANNON.Body({
       mass: strikeImpact ? 1.0 : 0,
       material: dieMat,
       shape: dieShape,
-      linearDamping: 0.24,
-      angularDamping: 0.26
+      linearDamping: 0.08,
+      angularDamping: 0.12
     });
     body.position.set(ex.pos.x, ex.pos.y, ex.pos.z);
     body.quaternion.set(ex.quat.x, ex.quat.y, ex.quat.z, ex.quat.w);
+    dieBodyIds.add(body.id);
+    bodyById.set(body.id, body);
+    attachDiePhysics(body);
     world.addBody(body);
     tracked.push({
       id: ex.id,
@@ -279,13 +393,16 @@ export function simulateServerThrow({
       mass: 1.0,
       material: dieMat,
       shape: dieShape,
-      linearDamping: 0.22,
-      angularDamping: 0.24
+      linearDamping: 0.08,
+      angularDamping: 0.12
     });
     body.position.set(launch.pos.x, launch.pos.y, launch.pos.z);
     body.quaternion.set(launch.quat.x, launch.quat.y, launch.quat.z, launch.quat.w);
     body.velocity.set(launch.vel.x, launch.vel.y, launch.vel.z);
     body.angularVelocity.set(launch.angVel.x, launch.angVel.y, launch.angVel.z);
+    dieBodyIds.add(body.id);
+    bodyById.set(body.id, body);
+    attachDiePhysics(body);
     world.addBody(body);
     tracked.push({
       id: launch.id,
@@ -299,8 +416,23 @@ export function simulateServerThrow({
   let stepsRun = 0;
 
   for (let step = 0; step < MAX_SIM_STEPS; step++) {
+    currentStep = step;
+    pendingImpulses.length = 0;
     world.step(FIXED_DT);
     stepsRun = step + 1;
+
+    if (pendingImpulses.length > 0) {
+      for (const hit of pendingImpulses) {
+        applyDeterministicDieCollisionImpulse(
+          hit.a,
+          hit.b,
+          hit.impact,
+          currentStep,
+          lastImpulseStep,
+          strikeImpact
+        );
+      }
+    }
 
     let maxSpeedSq = 0;
     let maxAngSq = 0;
@@ -320,7 +452,6 @@ export function simulateServerThrow({
 
   const bumpedEvents = [];
   const settledDice = tracked.map((item) => {
-    // Clamp softly within arena felt bounds for clean rendering
     const px = item.body.position.x;
     const pz = item.body.position.z;
     const r = Math.hypot(px, pz);
@@ -360,8 +491,7 @@ export function simulateServerThrow({
     };
   });
 
-  // Match client visual duration closely with safety padding
-  const settleMs = Math.max(1050, Math.min(2650, Math.round(stepsRun * FIXED_DT * 1000) + 160));
+  const settleMs = Math.max(1050, Math.min(2800, Math.round(stepsRun * FIXED_DT * 1000) + 160));
 
   return {
     launchStates,

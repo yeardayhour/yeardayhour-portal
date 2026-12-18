@@ -2,7 +2,16 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { ArenaDie, DieFace } from '../composables/useGame'
-import { DIE_HALF, DIE_SIZE, quaternionForFace, type QuatLike, type Vec3Like } from './physicsWorld'
+import {
+  clampTargetPoint,
+  computeBallisticLaunch,
+  DIE_HALF,
+  DIE_SIZE,
+  GRAVITY_Y,
+  quaternionForFace,
+  type QuatLike,
+  type Vec3Like
+} from './physicsWorld'
 import { createArenaFeltTexture, createDieFaceTexture } from './diceTextures'
 
 interface DieVisual {
@@ -30,8 +39,14 @@ interface ImpactWave {
 }
 
 export interface SceneCallbacks {
-  onThrowGesture?: (aimAngle: number, power: number) => void
-  onAimChange?: (aimAngle: number, power: number, isDragging: boolean) => void
+  onThrowGesture?: (targetX: number, targetZ: number, power: number) => void
+  onAimChange?: (
+    targetX: number,
+    targetZ: number,
+    power: number,
+    lockedFace: DieFace | null,
+    isDragging: boolean
+  ) => void
   onContextLost?: () => void
 }
 
@@ -59,14 +74,18 @@ export class StrikeArenaScene {
   private aimGroup: THREE.Group
   private aimGhostDie: THREE.Mesh
   private aimReticle: THREE.Mesh
+  private aimCenterDot: THREE.Mesh
+  private aimLockRing: THREE.Mesh
   private aimArcPoints: THREE.Mesh[] = []
   private canAim = false
   private isAllInMode = false
   private isDraggingAim = false
-  private aimAngle = -Math.PI * 0.5 // throw from front rim (+Z) inward (-Z)
-  private aimPower = 0.74
-  private dragStartClient = { x: 0, y: 0 }
-  private dragStartFloor: THREE.Vector3 | null = null
+  private targetX = 0
+  private targetZ = 0
+  private aimPower = 0.68
+  private lockedDieFace: DieFace | null = null
+  private lastTapTime = 0
+  private lastTapClient = { x: 0, y: 0 }
   private raycaster = new THREE.Raycaster()
   private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 
@@ -266,25 +285,25 @@ export class StrikeArenaScene {
     this.scene.add(this.aimGroup)
 
     this.aimGhostDie = new THREE.Mesh(
-      new RoundedBoxGeometry(DIE_SIZE * 0.86, DIE_SIZE * 0.86, DIE_SIZE * 0.86, 3, 0.1),
+      new RoundedBoxGeometry(DIE_SIZE * 0.84, DIE_SIZE * 0.84, DIE_SIZE * 0.84, 3, 0.1),
       new THREE.MeshPhysicalMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0284c7,
+        color: 0x0a84ff,
+        emissive: 0x0055b3,
         emissiveIntensity: 0.45,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.76,
         roughness: 0.2
       })
     )
     this.aimGroup.add(this.aimGhostDie)
 
     this.aimReticle = new THREE.Mesh(
-      new THREE.RingGeometry(0.32, 0.44, 32),
+      new THREE.RingGeometry(0.32, 0.44, 36),
       new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
+        color: 0x0a84ff,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.9,
         depthWrite: false
       })
     )
@@ -292,19 +311,48 @@ export class StrikeArenaScene {
     this.aimReticle.position.y = 0.03
     this.aimGroup.add(this.aimReticle)
 
-    const dotGeo = new THREE.SphereGeometry(0.065, 12, 12)
-    for (let i = 0; i < 9; i++) {
-      const dotMat = new THREE.MeshBasicMaterial({
-        color: i > 6 ? 0xff453a : 0x38bdf8,
+    this.aimCenterDot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.11, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x0a84ff,
+        side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.78 - i * 0.04
+        opacity: 0.92,
+        depthWrite: false
+      })
+    )
+    this.aimCenterDot.rotation.x = -Math.PI / 2
+    this.aimCenterDot.position.y = 0.032
+    this.aimGroup.add(this.aimCenterDot)
+
+    this.aimLockRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.56, 0.68, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      })
+    )
+    this.aimLockRing.rotation.x = -Math.PI / 2
+    this.aimLockRing.position.y = 0.034
+    this.aimLockRing.visible = false
+    this.aimGroup.add(this.aimLockRing)
+
+    const dotGeo = new THREE.SphereGeometry(0.058, 12, 12)
+    for (let i = 0; i < 11; i++) {
+      const dotMat = new THREE.MeshBasicMaterial({
+        color: 0x0a84ff,
+        transparent: true,
+        opacity: 0.86 - i * 0.04
       })
       const dot = new THREE.Mesh(dotGeo, dotMat)
       this.aimArcPoints.push(dot)
       this.aimGroup.add(dot)
     }
 
-    // Bind interactive pointer drag-to-aim & flick-to-throw
+    // Bind intuitive pointer tap/drag-to-aim & double-tap-to-throw
     const dom = this.renderer.domElement
     dom.addEventListener('pointerdown', this.handlePointerDown)
     window.addEventListener('pointermove', this.handlePointerMove)
@@ -345,18 +393,34 @@ export class StrikeArenaScene {
 
   private handlePointerDown = (e: PointerEvent) => {
     if (!this.canAim || this.disposed) return
+    const now = performance.now()
+    const tapGap = now - this.lastTapTime
+    const tapDist = Math.hypot(e.clientX - this.lastTapClient.x, e.clientY - this.lastTapClient.y)
+
+    this.updateAimFromPointer(e.clientX, e.clientY, true)
+
+    // Double-tap / double-click on the arena throws immediately at the targeted spot
+    if (tapGap > 30 && tapGap < 290 && tapDist < 36) {
+      this.lastTapTime = 0
+      this.isDraggingAim = false
+      this.callbacks.onThrowGesture?.(this.targetX, this.targetZ, this.aimPower)
+      this.updateAimVisuals()
+      return
+    }
+
+    this.lastTapTime = now
+    this.lastTapClient = { x: e.clientX, y: e.clientY }
     this.isDraggingAim = true
-    this.dragStartClient = { x: e.clientX, y: e.clientY }
-    this.dragStartFloor = this.screenToFloorPoint(e.clientX, e.clientY)
     try {
       this.renderer.domElement.setPointerCapture(e.pointerId)
     } catch (_err) {}
-    this.updateAimFromPointer(e.clientX, e.clientY)
   }
 
   private handlePointerMove = (e: PointerEvent) => {
-    if (!this.isDraggingAim || !this.canAim || this.disposed) return
-    this.updateAimFromPointer(e.clientX, e.clientY)
+    if (!this.canAim || this.disposed) return
+    if (this.isDraggingAim) {
+      this.updateAimFromPointer(e.clientX, e.clientY, true)
+    }
   }
 
   private handlePointerUp = (e: PointerEvent) => {
@@ -366,49 +430,58 @@ export class StrikeArenaScene {
       this.updateAimVisuals()
       return
     }
-    this.updateAimFromPointer(e.clientX, e.clientY)
-
-    const dragDist = Math.hypot(e.clientX - this.dragStartClient.x, e.clientY - this.dragStartClient.y)
-    this.dragStartFloor = null
-    if (dragDist >= 16) {
-      this.callbacks.onThrowGesture?.(this.aimAngle, this.aimPower)
-    } else {
-      this.callbacks.onAimChange?.(this.aimAngle, this.aimPower, false)
-    }
-    this.updateAimVisuals()
+    this.updateAimFromPointer(e.clientX, e.clientY, false)
   }
 
   private handlePointerCancel = () => {
     if (!this.isDraggingAim) return
     this.isDraggingAim = false
-    this.dragStartFloor = null
-    this.callbacks.onAimChange?.(this.aimAngle, this.aimPower, false)
+    this.callbacks.onAimChange?.(this.targetX, this.targetZ, this.aimPower, this.lockedDieFace, false)
     this.updateAimVisuals()
   }
 
-  private updateAimFromPointer(clientX: number, clientY: number) {
-    const hit = this.screenToFloorPoint(clientX, clientY)
-    if (!hit) return
+  private resolveTargetSnap(rawX: number, rawZ: number): { x: number; z: number; lockedFace: DieFace | null } {
+    const { tx, tz } = clampTargetPoint(rawX, rawZ)
+    let bestVisual: DieVisual | null = null
+    let bestDist = 0.56
 
-    if (this.dragStartFloor) {
-      const dx = hit.x - this.dragStartFloor.x
-      const dz = hit.z - this.dragStartFloor.z
-      const swipeLen = Math.hypot(dx, dz)
-      if (swipeLen > 0.35) {
-        this.aimAngle = Math.atan2(dz, dx)
-        this.aimPower = Math.max(0.45, Math.min(1.0, 0.48 + (swipeLen / 3.4) * 0.52))
-        this.callbacks.onAimChange?.(this.aimAngle, this.aimPower, true)
-        this.updateAimVisuals()
-        return
+    for (const v of this.diceVisuals.values()) {
+      if (v.isDestroyed || v.isMatched) continue
+      const d = Math.hypot(v.targetPos.x - tx, v.targetPos.z - tz)
+      if (d < bestDist) {
+        bestDist = d
+        bestVisual = v
       }
     }
 
-    const dist = Math.hypot(hit.x, hit.z)
-    if (dist > 0.15) {
-      this.aimAngle = Math.atan2(hit.z, hit.x)
+    if (bestVisual) {
+      // Softly magnetize toward resting die center when pointing close to it
+      const snapWeight = bestDist < 0.34 ? 1.0 : 0.65
+      const sx = THREE.MathUtils.lerp(tx, bestVisual.targetPos.x, snapWeight)
+      const sz = THREE.MathUtils.lerp(tz, bestVisual.targetPos.z, snapWeight)
+      const clamped = clampTargetPoint(sx, sz)
+      return { x: clamped.tx, z: clamped.tz, lockedFace: bestVisual.face }
     }
-    this.aimPower = Math.max(0.45, Math.min(1.0, 0.5 + (dist / 2.9) * 0.5))
-    this.callbacks.onAimChange?.(this.aimAngle, this.aimPower, true)
+
+    return { x: tx, z: tz, lockedFace: null }
+  }
+
+  private updateAimFromPointer(clientX: number, clientY: number, isDragging: boolean) {
+    const hit = this.screenToFloorPoint(clientX, clientY)
+    if (!hit) return
+
+    const snapped = this.resolveTargetSnap(hit.x, hit.z)
+    this.targetX = snapped.x
+    this.targetZ = snapped.z
+    this.lockedDieFace = snapped.lockedFace
+
+    this.callbacks.onAimChange?.(
+      this.targetX,
+      this.targetZ,
+      this.aimPower,
+      this.lockedDieFace,
+      isDragging
+    )
     this.updateAimVisuals()
   }
 
@@ -425,57 +498,110 @@ export class StrikeArenaScene {
     oldTex.dispose()
   }
 
-  public setAimState(canAim: boolean, isAllIn: boolean, angle?: number, power?: number) {
+  public setAimState(
+    canAim: boolean,
+    isAllIn: boolean,
+    targetX?: number,
+    targetZ?: number,
+    power?: number
+  ) {
+    const becameAimable = canAim && !this.canAim
     this.canAim = canAim
     this.isAllInMode = isAllIn
-    if (typeof angle === 'number') this.aimAngle = angle
-    if (typeof power === 'number') this.aimPower = power
+    if (typeof targetX === 'number') this.targetX = targetX
+    if (typeof targetZ === 'number') this.targetZ = targetZ
+    if (typeof power === 'number') this.aimPower = Math.max(0.15, Math.min(1.0, power))
+    if (becameAimable && typeof targetX !== 'number' && typeof targetZ !== 'number') {
+      this.targetX = 0
+      this.targetZ = 0
+    }
     if (!canAim) this.isDraggingAim = false
+
+    const snap = this.resolveTargetSnap(this.targetX, this.targetZ)
+    this.lockedDieFace = snap.lockedFace
     this.updateAimVisuals()
   }
 
-  public getAimParams(): { aimAngle: number; power: number } {
-    return { aimAngle: this.aimAngle, power: this.aimPower }
+  public setPower(power: number) {
+    this.aimPower = Math.max(0.15, Math.min(1.0, power))
+    this.updateAimVisuals()
+  }
+
+  public resetTargetToCenter() {
+    const snap = this.resolveTargetSnap(0, 0)
+    this.targetX = snap.x
+    this.targetZ = snap.z
+    this.lockedDieFace = snap.lockedFace
+    this.callbacks.onAimChange?.(
+      this.targetX,
+      this.targetZ,
+      this.aimPower,
+      this.lockedDieFace,
+      false
+    )
+    this.updateAimVisuals()
+  }
+
+  public getAimParams(): { targetX: number; targetZ: number; power: number; lockedFace: DieFace | null } {
+    return {
+      targetX: this.targetX,
+      targetZ: this.targetZ,
+      power: this.aimPower,
+      lockedFace: this.lockedDieFace
+    }
+  }
+
+  private getAimColorHex(): { main: number; emissive: number } {
+    if (this.isAllInMode || this.aimPower >= 0.78) {
+      return { main: 0xff453a, emissive: 0xdc2626 }
+    }
+    if (this.aimPower < 0.42) {
+      return { main: 0x38bdf8, emissive: 0x0284c7 }
+    }
+    return { main: 0x0a84ff, emissive: 0x0055b3 }
   }
 
   private updateAimVisuals() {
     this.aimGroup.visible = this.canAim && !this.isSimulationDriving
     if (!this.aimGroup.visible) return
 
-    const dirX = Math.cos(this.aimAngle)
-    const dirZ = Math.sin(this.aimAngle)
-    const launchR = 2.35
-    const startX = -dirX * launchR
-    const startZ = -dirZ * launchR
-    const startY = 1.45
+    const ballistic = computeBallisticLaunch(this.targetX, this.targetZ, this.aimPower)
+    const { startPos, targetPos, vel, flightTime } = ballistic
 
-    const reach = 1.1 + this.aimPower * 1.45
-    const endX = dirX * reach
-    const endZ = dirZ * reach
+    this.aimGhostDie.position.set(startPos.x, startPos.y, startPos.z)
+    this.aimReticle.position.set(targetPos.x, 0.03, targetPos.z)
+    this.aimCenterDot.position.set(targetPos.x, 0.032, targetPos.z)
 
-    this.aimGhostDie.position.set(startX, startY, startZ)
-    this.aimReticle.position.set(endX, 0.03, endZ)
-
+    const { main, emissive } = this.getAimColorHex()
     const ghostMat = this.aimGhostDie.material as THREE.MeshPhysicalMaterial
     const reticleMat = this.aimReticle.material as THREE.MeshBasicMaterial
-    if (this.isAllInMode) {
-      ghostMat.color.setHex(0xff453a)
-      ghostMat.emissive.setHex(0xdc2626)
-      reticleMat.color.setHex(0xff453a)
+    const centerDotMat = this.aimCenterDot.material as THREE.MeshBasicMaterial
+
+    ghostMat.color.setHex(main)
+    ghostMat.emissive.setHex(emissive)
+    reticleMat.color.setHex(main)
+    centerDotMat.color.setHex(this.lockedDieFace ? 0xfbbf24 : main)
+
+    if (this.lockedDieFace !== null) {
+      this.aimLockRing.visible = true
+      this.aimLockRing.position.set(targetPos.x, 0.035, targetPos.z)
     } else {
-      ghostMat.color.setHex(0x38bdf8)
-      ghostMat.emissive.setHex(0x0284c7)
-      reticleMat.color.setHex(0x38bdf8)
+      this.aimLockRing.visible = false
     }
 
+    // Exact ballistic trajectory dots matching Cannon-es world gravity
     const total = this.aimArcPoints.length
     for (let i = 0; i < total; i++) {
-      const t = (i + 1) / (total + 1)
-      const x = THREE.MathUtils.lerp(startX, endX, t)
-      const z = THREE.MathUtils.lerp(startZ, endZ, t)
-      const arc = Math.sin(t * Math.PI) * (0.55 + this.aimPower * 0.45)
-      const y = THREE.MathUtils.lerp(startY, 0.15, t) + arc
-      this.aimArcPoints[i].position.set(x, y, z)
+      const frac = (i + 1) / (total + 1)
+      const t = flightTime * frac
+      const x = startPos.x + vel.x * t
+      const z = startPos.z + vel.z * t
+      const y = Math.max(0.08, startPos.y + vel.y * t + 0.5 * GRAVITY_Y * t * t)
+      const dot = this.aimArcPoints[i]
+      dot.position.set(x, y, z)
+      ;(dot.material as THREE.MeshBasicMaterial).color.setHex(
+        i >= total - 2 && this.lockedDieFace !== null ? 0xfbbf24 : main
+      )
     }
   }
 
@@ -524,7 +650,7 @@ export class StrikeArenaScene {
       }
 
       const fallbackAngle = (idx / Math.max(1, total)) * Math.PI * 2 + 0.35
-      const fallbackR = total === 1 ? 0.15 : 1.08
+      const fallbackR = total === 1 ? 0.0 : 1.05
       const px = die.pos?.x ?? Math.cos(fallbackAngle) * fallbackR
       const py = die.pos?.y ?? DIE_HALF + 0.01
       const pz = die.pos?.z ?? Math.sin(fallbackAngle) * fallbackR
@@ -546,6 +672,10 @@ export class StrikeArenaScene {
         visual.group.quaternion.copy(visual.targetQuat)
       }
     })
+
+    const snap = this.resolveTargetSnap(this.targetX, this.targetZ)
+    this.lockedDieFace = snap.lockedFace
+    this.updateAimVisuals()
   }
 
   public triggerImpactWave(pos: Vec3Like, intensity = 1, isDieVsDie = false) {
@@ -644,12 +774,17 @@ export class StrikeArenaScene {
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTickTime) / 1000))
     this.lastTickTime = now
 
-    // Idle aim hover pulse
+    // Idle aim hover pulse (spin speeds up as throw power rises)
     if (this.aimGroup.visible) {
-      this.aimGhostDie.rotation.x += dt * 1.4
-      this.aimGhostDie.rotation.y += dt * 1.9
-      const pulse = 1 + Math.sin(now * 0.006) * 0.09
+      const spinRate = 0.8 + this.aimPower * 2.2
+      this.aimGhostDie.rotation.x += dt * 1.1 * spinRate
+      this.aimGhostDie.rotation.y += dt * 1.5 * spinRate
+      const pulse = 1 + Math.sin(now * 0.0065) * 0.09
       this.aimReticle.scale.set(pulse, pulse, 1)
+      if (this.aimLockRing.visible) {
+        const lockPulse = 1 + Math.sin(now * 0.011) * 0.11
+        this.aimLockRing.scale.set(lockPulse, lockPulse, 1)
+      }
     }
 
     // Subtle stadium bowl recoil on strong collisions

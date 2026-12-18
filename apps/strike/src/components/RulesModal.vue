@@ -24,7 +24,7 @@
             <button
               type="button"
               @click="$emit('close')"
-              class="h-9 px-3 rounded-xl text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] border border-transparent cursor-pointer whitespace-nowrap shrink-0"
+              class="pressable h-9 px-3 rounded-xl text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] border border-transparent cursor-pointer whitespace-nowrap shrink-0"
             >
               닫기
             </button>
@@ -89,10 +89,10 @@
 
               <div class="space-y-1">
                 <h3 class="font-display font-bold text-sm text-[var(--text-primary)]">
-                  05. 투기장 충돌 (Strike Impact)
+                  05. 투기장 충돌 (Strike Impact) &amp; 강약 조절
                 </h3>
                 <p class="text-xs sm:text-sm">
-                  실제 보드게임처럼 주사위를 던질 때 투기장 안의 기존 주사위와 부딪혀 1개가 굴러 다른 면으로 바뀔 수 있습니다. 방 설정에서 ON/OFF 할 수 있습니다.
+                  투기장 안의 원하는 위치(중앙 포함)를 터치해 조준하고, <strong>가볍게 · 보통 · 강타</strong> 또는 슬라이더로 세기를 조절해 던질 수 있습니다. 강하게 맞추면 기존 주사위가 튀어 올라 다른 면으로 뒤집힙니다.
                 </p>
               </div>
             </div>
@@ -118,7 +118,7 @@ defineEmits(['close'])
 }
 .modal-enter-active .modal-sheet,
 .modal-leave-active .modal-sheet {
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .modal-enter-from,
 .modal-leave-to {

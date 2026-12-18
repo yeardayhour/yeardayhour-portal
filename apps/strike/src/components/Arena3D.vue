@@ -1,14 +1,14 @@
 <template>
-  <div class="w-full max-w-[560px] mx-auto flex flex-col items-center gap-2">
+  <div class="w-full max-w-[560px] mx-auto flex flex-col items-center gap-2.5">
     <!-- Main 3D WebGL Arena Stage (Zero backdrop-filter over canvas) -->
     <div
-      class="arena-stage relative w-full aspect-[5/4] sm:aspect-[4/3] max-h-[52dvh] sm:max-h-[540px] rounded-3xl overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-card)]"
+      class="arena-stage relative w-full aspect-[5/4] sm:aspect-[4/3] max-h-[46dvh] sm:max-h-[490px] rounded-3xl overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-[var(--shadow-card)]"
     >
       <!-- WebGL Mount Container -->
       <div
         v-if="!webglFailed"
         ref="canvasContainer"
-        class="w-full h-full cursor-grab active:cursor-grabbing"
+        class="w-full h-full cursor-crosshair"
         aria-label="Strike 3D 실시간 물리 주사위 투기장"
       ></div>
 
@@ -39,7 +39,7 @@
           ALL IN
         </div>
         <p class="text-slate-200/90 text-xs sm:text-sm mt-1">
-          {{ canAim ? '아레나를 드래그해 던지거나 아래 버튼을 누르세요' : '남은 주사위를 모두 던져야 합니다' }}
+          {{ canAim ? '원하는 위치를 탭해 조준한 뒤 투척하세요' : '남은 주사위를 모두 던져야 합니다' }}
         </p>
       </div>
 
@@ -65,10 +65,10 @@
 
       <!-- Top-left Aim Hint when it's player's turn -->
       <div
-        v-if="canAim && !isRolling && dice.length > 0"
-        class="absolute top-2.5 left-3 z-10 pointer-events-none text-[11px] font-semibold text-white/85 drop-shadow"
+        v-if="canAim && !isRolling"
+        class="absolute top-2.5 left-3.5 z-10 pointer-events-none text-[11px] font-semibold text-white/85 drop-shadow"
       >
-        드래그해 방향 조준 · 놓으면 투척
+        {{ dice.length > 0 ? '터치·드래그로 조준 · 두 번 탭하면 투척' : '중앙 또는 원하는 곳 조준 후 투척' }}
       </div>
 
       <!-- Live Dice Face Strip at bottom edge (unboxed opaque badges) -->
@@ -95,8 +95,110 @@
       </div>
     </div>
 
-    <!-- Unboxed Arena Probability Caption Below Canvas -->
-    <div class="flex items-center justify-center gap-2 font-mono-num text-[11px] font-semibold text-[var(--text-muted)]">
+    <!-- Below-Canvas Throw Calibration Console (Apple/Emil Kowalski Craft) -->
+    <div
+      v-if="canAim && !isRolling"
+      class="w-full surface-card px-3.5 py-3 space-y-2.5"
+    >
+      <!-- Aim Lock & Center Reset Row -->
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span
+            class="w-2 h-2 rounded-full shrink-0 transition-colors"
+            :class="
+              lockedFace !== null
+                ? 'bg-amber-400'
+                : aimPower >= 0.78
+                  ? 'bg-[var(--joycon-coral)]'
+                  : 'bg-[var(--accent)]'
+            "
+          ></span>
+          <span class="font-semibold text-[var(--text-primary)] truncate">
+            <template v-if="lockedFace !== null">
+              [{{ lockedFace === 'X' ? '✕' : lockedFace }}] 주사위 직접 타격 조준
+            </template>
+            <template v-else-if="isCentered">
+              중앙 (0, 0) 조준
+            </template>
+            <template v-else>
+              지정 위치 조준
+            </template>
+          </span>
+
+          <button
+            v-if="!isCentered"
+            type="button"
+            @click="resetToCenter"
+            class="pressable px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent)] cursor-pointer shrink-0"
+          >
+            중앙으로
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 font-mono-num text-[11px] font-semibold text-[var(--text-muted)] shrink-0">
+          <span>{{ displayFaces.length }}개</span>
+          <template v-if="distinctNumberCount > 0">
+            <span aria-hidden="true">·</span>
+            <span class="text-[var(--accent)]">{{ Math.round((distinctNumberCount / 6) * 100) }}%</span>
+          </template>
+        </div>
+      </div>
+
+      <!-- Segmented Power Presets with Smooth Spring Pill + Precision Slider -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <!-- Sliding Segmented Control -->
+        <div class="relative grid grid-cols-3 p-1 rounded-xl bg-[var(--bg-subtle)] sm:w-[216px] shrink-0">
+          <div
+            class="absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-[var(--bg-elevated)] shadow-sm pointer-events-none transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]"
+            :style="{ transform: `translateX(${activePresetIndex * 100}%)` }"
+            aria-hidden="true"
+          ></div>
+          <button
+            v-for="preset in POWER_PRESETS"
+            :key="preset.label"
+            type="button"
+            @click="selectPower(preset.value)"
+            class="relative z-10 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            :class="activePresetLabel === preset.label ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'"
+          >
+            {{ preset.label }}
+          </button>
+        </div>
+
+        <!-- Continuous Fine Power Slider -->
+        <div class="flex-1 flex items-center gap-2.5 min-w-0">
+          <input
+            type="range"
+            min="15"
+            max="100"
+            step="1"
+            :value="powerPercent"
+            @input="onSliderInput"
+            aria-label="던지기 세기 조절"
+            class="strike-power-slider flex-1"
+            :style="{ background: sliderTrackGradient }"
+          />
+          <span
+            class="font-mono-num text-xs font-bold w-10 text-right shrink-0 transition-colors"
+            :class="
+              aimPower >= 0.78
+                ? 'text-[var(--joycon-coral)]'
+                : aimPower < 0.42
+                  ? 'text-[var(--joycon-blue)]'
+                  : 'text-[var(--accent)]'
+            "
+          >
+            {{ powerPercent }}%
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unboxed Arena Probability Caption When Not Aiming -->
+    <div
+      v-else
+      class="flex items-center justify-center gap-2 font-mono-num text-[11px] font-semibold text-[var(--text-muted)]"
+    >
       <span>투기장 {{ displayFaces.length }}개</span>
       <template v-if="distinctNumberCount > 0">
         <span aria-hidden="true">·</span>
@@ -117,6 +219,12 @@ import { startLiveThrowSimulation, type ActiveThrowSimulation } from '../engine/
 import { useSound } from '../composables/useSound'
 import type { ArenaDie, DieFace, ThrowAnimationPayload } from '../composables/useGame'
 
+const POWER_PRESETS = [
+  { label: '가볍게', value: 0.28 },
+  { label: '보통', value: 0.68 },
+  { label: '강타', value: 0.96 }
+] as const
+
 const props = withDefaults(
   defineProps<{
     dice: ArenaDie[]
@@ -128,6 +236,10 @@ const props = withDefaults(
     matchedFaces?: DieFace[]
     floatingMsg?: string
     throwAnimation?: ThrowAnimationPayload | null
+    aimTargetX?: number
+    aimTargetZ?: number
+    aimPower?: number
+    lockedFace?: DieFace | null
   }>(),
   {
     isRolling: false,
@@ -137,13 +249,18 @@ const props = withDefaults(
     isDark: false,
     matchedFaces: () => [],
     floatingMsg: '',
-    throwAnimation: null
+    throwAnimation: null,
+    aimTargetX: 0,
+    aimTargetZ: 0,
+    aimPower: 0.68,
+    lockedFace: null
   }
 )
 
 const emit = defineEmits<{
-  (e: 'throw-gesture', aimAngle: number, power: number): void
-  (e: 'aim-change', aimAngle: number, power: number): void
+  (e: 'throw-gesture', targetX: number, targetZ: number, power: number): void
+  (e: 'aim-change', targetX: number, targetZ: number, power: number, lockedFace: DieFace | null): void
+  (e: 'power-change', power: number): void
 }>()
 
 const sound = useSound()
@@ -157,6 +274,38 @@ let activeSim: ActiveThrowSimulation | null = null
 let simRafId: number | null = null
 let lastSimTs = 0
 let flipBannerTimer: number | undefined
+
+const powerPercent = computed(() => Math.round(props.aimPower * 100))
+const isCentered = computed(() => Math.hypot(props.aimTargetX, props.aimTargetZ) <= 0.14)
+
+const activePresetIndex = computed(() => {
+  if (props.aimPower < 0.45) return 0
+  if (props.aimPower < 0.82) return 1
+  return 2
+})
+const activePresetLabel = computed(() => POWER_PRESETS[activePresetIndex.value].label)
+
+const sliderTrackGradient = computed(() => {
+  const pct = Math.max(0, Math.min(100, ((powerPercent.value - 15) / 85) * 100))
+  const fill = props.aimPower >= 0.78 ? '#ff453a' : props.aimPower < 0.42 ? '#0095e8' : '#0071e3'
+  const rest = props.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)'
+  return `linear-gradient(90deg, ${fill} 0%, ${fill} ${pct}%, ${rest} ${pct}%, ${rest} 100%)`
+})
+
+const selectPower = (val: number) => {
+  sceneInstance?.setPower(val)
+  emit('power-change', val)
+}
+
+const onSliderInput = (e: Event) => {
+  const val = Number((e.target as HTMLInputElement).value) / 100
+  sceneInstance?.setPower(val)
+  emit('power-change', val)
+}
+
+const resetToCenter = () => {
+  sceneInstance?.resetTargetToCenter()
+}
 
 const showFlipBanner = (msg: string) => {
   liveFlipBanner.value = msg
@@ -205,7 +354,6 @@ const runThrowSimulation = (payload: ThrowAnimationPayload) => {
       }
     },
     onFaceFlip: (_dieId, prevFace, nextFace, pos) => {
-      // Only show collision flip alert if an existing die bumped or mid-bounce dramatic change
       const existingMatch = payload.existingPoses.find((ex) => ex.id === _dieId)
       if (existingMatch && prevFace !== nextFace) {
         showFlipBanner(`충돌 굴절! [${prevFace}] → [${nextFace}]`)
@@ -275,18 +423,24 @@ onMounted(() => {
   }
   try {
     sceneInstance = new StrikeArenaScene(canvasContainer.value, props.isDark, {
-      onThrowGesture: (aimAngle, power) => {
-        emit('throw-gesture', aimAngle, power)
+      onThrowGesture: (tx, tz, power) => {
+        emit('throw-gesture', tx, tz, power)
       },
-      onAimChange: (aimAngle, power) => {
-        emit('aim-change', aimAngle, power)
+      onAimChange: (tx, tz, power, lockedFace) => {
+        emit('aim-change', tx, tz, power, lockedFace)
       },
       onContextLost: () => {
         webglFailed.value = true
         stopActiveSimulation()
       }
     })
-    sceneInstance.setAimState(props.canAim && !props.isRolling, props.isAllIn)
+    sceneInstance.setAimState(
+      props.canAim && !props.isRolling,
+      props.isAllIn,
+      props.aimTargetX,
+      props.aimTargetZ,
+      props.aimPower
+    )
     sceneInstance.syncArenaDice(props.dice, true)
   } catch (_e) {
     webglFailed.value = true
@@ -310,7 +464,14 @@ watch(
 watch(
   () => [props.canAim, props.isRolling, props.isAllIn] as const,
   ([canAim, isRolling, isAllIn]) => {
-    sceneInstance?.setAimState(canAim && !isRolling, isAllIn)
+    sceneInstance?.setAimState(canAim && !isRolling, isAllIn, props.aimTargetX, props.aimTargetZ, props.aimPower)
+  }
+)
+
+watch(
+  () => props.aimPower,
+  (power) => {
+    sceneInstance?.setPower(power)
   }
 )
 

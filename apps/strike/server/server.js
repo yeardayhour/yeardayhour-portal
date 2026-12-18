@@ -321,7 +321,7 @@ export function registerStrikeSockets(ioInstance) {
     });
 
     // Roll Die Action (real cannon-es physics simulation)
-    socket.on('roll_action', ({ roomCode, aimAngle, power }) => {
+    socket.on('roll_action', ({ roomCode, targetX, targetZ, power, aimAngle }) => {
       const room = rooms.get(roomCode);
       if (!room || room.status !== 'playing') return;
       if (room.turnState === 'rolling' || room.turnState === 'resolving') return;
@@ -345,18 +345,29 @@ export function registerStrikeSockets(ioInstance) {
         return `d-${Date.now().toString(36)}-${dieSeq}`;
       });
 
-      const resolvedAngle = Number.isFinite(Number(aimAngle))
-        ? Number(aimAngle)
-        : -Math.PI * 0.5 + (Math.random() - 0.5) * 0.45;
       const resolvedPower = Number.isFinite(Number(power))
-        ? Math.max(0.35, Math.min(1.0, Number(power)))
-        : 0.72 + Math.random() * 0.18;
+        ? Math.max(0.15, Math.min(1.0, Number(power)))
+        : 0.68;
+
+      let resolvedX = 0;
+      let resolvedZ = 0;
+      if (Number.isFinite(Number(targetX)) && Number.isFinite(Number(targetZ))) {
+        resolvedX = Number(targetX);
+        resolvedZ = Number(targetZ);
+      } else if (Number.isFinite(Number(aimAngle))) {
+        const a = Number(aimAngle);
+        const reach = (resolvedPower - 0.15) * 1.45;
+        resolvedX = Math.cos(a) * reach;
+        resolvedZ = Math.sin(a) * reach;
+      }
+
       const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 
       const sim = simulateServerThrow({
         existingDice: room.arenaDice,
         newDiceIds,
-        aimAngle: resolvedAngle,
+        targetX: resolvedX,
+        targetZ: resolvedZ,
         power: resolvedPower,
         strikeImpact: room.strikeImpact,
         seed

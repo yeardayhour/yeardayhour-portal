@@ -3,10 +3,12 @@ import type { ArenaDie, DieFace } from '../composables/useGame'
 
 export const ARENA_RADIUS = 3.2
 export const SAFE_INNER_RADIUS = 2.45
+export const MAX_TARGET_RADIUS = 2.25
 export const DIE_SIZE = 0.84
 export const DIE_HALF = DIE_SIZE * 0.5
+export const GRAVITY_Y = -21
 export const FIXED_DT = 1 / 60
-export const MAX_SIM_STEPS = 220
+export const MAX_SIM_STEPS = 240
 
 export interface Vec3Like {
   x: number
@@ -36,6 +38,15 @@ export interface BumpedEvent {
   nextFace: DieFace
 }
 
+export interface BallisticLaunchInfo {
+  startPos: Vec3Like
+  targetPos: Vec3Like
+  dir: { x: number; z: number }
+  vel: Vec3Like
+  flightTime: number
+  clampedPower: number
+}
+
 // Local face normals matching Three.js BoxGeometry material array order: [+X, -X, +Y, -Y, +Z, -Z]
 export const FACE_NORMALS: Array<{ face: DieFace; nx: number; ny: number; nz: number }> = [
   { face: 5, nx: 1, ny: 0, nz: 0 },
@@ -54,6 +65,54 @@ export function createSeededRng(seed: number): () => number {
     let t = Math.imul(a ^ (a >>> 15), 1 | a)
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export function clampTargetPoint(targetX: number, targetZ: number): { tx: number; tz: number } {
+  let tx = Number.isFinite(Number(targetX)) ? Number(targetX) : 0
+  let tz = Number.isFinite(Number(targetZ)) ? Number(targetZ) : 0
+  const r = Math.hypot(tx, tz)
+  if (r > MAX_TARGET_RADIUS) {
+    const s = MAX_TARGET_RADIUS / r
+    tx *= s
+    tz *= s
+  }
+  return { tx, tz }
+}
+
+export function computeBallisticLaunch(
+  targetX: number,
+  targetZ: number,
+  power: number
+): BallisticLaunchInfo {
+  const { tx, tz } = clampTargetPoint(targetX, targetZ)
+  const clampedPower = Math.max(0.15, Math.min(1.0, Number(power) || 0.72))
+
+  const startX = Math.max(-1.15, Math.min(1.15, tx * 0.42))
+  const startZ = Math.sqrt(Math.max(1.85, 2.28 * 2.28 - startX * startX))
+  const startY = 1.24
+
+  const dx = tx - startX
+  const dz = tz - startZ
+  const dist = Math.max(0.45, Math.hypot(dx, dz))
+  const ux = dx / dist
+  const uz = dz / dist
+
+  const tBase = 0.56 - clampedPower * 0.37
+  const flightTime = Math.max(0.16, tBase * (0.62 + dist / 3.8))
+  const impactY = DIE_HALF + 0.04
+
+  const dragBoost = 1 + 0.045 * flightTime
+  const horizSpeed = (dist / flightTime) * dragBoost
+  const vy = (impactY - startY - 0.5 * GRAVITY_Y * flightTime * flightTime) / flightTime
+
+  return {
+    startPos: { x: startX, y: startY, z: startZ },
+    targetPos: { x: tx, y: impactY, z: tz },
+    dir: { x: ux, z: uz },
+    vel: { x: ux * horizSpeed, y: vy, z: uz * horizSpeed },
+    flightTime,
+    clampedPower
   }
 }
 
@@ -108,7 +167,7 @@ export function quaternionForFace(face: DieFace, yaw = 0): QuatLike {
 
 export function createArenaBowlWorld() {
   const world = new CANNON.World({
-    gravity: new CANNON.Vec3(0, -28, 0)
+    gravity: new CANNON.Vec3(0, GRAVITY_Y, 0)
   })
   world.broadphase = new CANNON.SAPBroadphase(world)
   world.allowSleep = false
@@ -119,20 +178,20 @@ export function createArenaBowlWorld() {
 
   world.addContactMaterial(
     new CANNON.ContactMaterial(dieMat, feltMat, {
-      friction: 0.48,
-      restitution: 0.34
+      friction: 0.34,
+      restitution: 0.40
     })
   )
   world.addContactMaterial(
     new CANNON.ContactMaterial(dieMat, wallMat, {
-      friction: 0.24,
-      restitution: 0.62
+      friction: 0.20,
+      restitution: 0.68
     })
   )
   world.addContactMaterial(
     new CANNON.ContactMaterial(dieMat, dieMat, {
-      friction: 0.22,
-      restitution: 0.72
+      friction: 0.28,
+      restitution: 0.86
     })
   )
 
@@ -145,24 +204,24 @@ export function createArenaBowlWorld() {
   world.addBody(floorBody)
 
   const segments = 28
-  const wallSlopeShape = new CANNON.Box(new CANNON.Vec3(0.45, 0.75, 0.52))
-  const rimVerticalShape = new CANNON.Box(new CANNON.Vec3(0.25, 2.2, 0.55))
+  const wallSlopeShape = new CANNON.Box(new CANNON.Vec3(0.22, 0.74, 0.48))
+  const rimVerticalShape = new CANNON.Box(new CANNON.Vec3(0.22, 2.2, 0.52))
 
   for (let i = 0; i < segments; i++) {
     const theta = (i / segments) * Math.PI * 2
     const cos = Math.cos(theta)
     const sin = Math.sin(theta)
 
-    const slopeRadius = ARENA_RADIUS - 0.12
+    const slopeRadius = ARENA_RADIUS + 0.26
     const slopeBody = new CANNON.Body({ mass: 0, material: wallMat })
     slopeBody.addShape(wallSlopeShape)
-    slopeBody.position.set(cos * slopeRadius, 0.32, sin * slopeRadius)
+    slopeBody.position.set(cos * slopeRadius, 0.42, sin * slopeRadius)
     const qYaw = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(0, 1, 0), -theta)
-    const qTilt = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(0, 0, 1), 0.58)
+    const qTilt = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(0, 0, 1), -0.35)
     slopeBody.quaternion = qYaw.mult(qTilt)
     world.addBody(slopeBody)
 
-    const rimRadius = ARENA_RADIUS + 0.38
+    const rimRadius = ARENA_RADIUS + 0.58
     const rimBody = new CANNON.Body({ mass: 0, material: wallMat })
     rimBody.addShape(rimVerticalShape)
     rimBody.position.set(cos * rimRadius, 1.9, sin * rimRadius)
@@ -175,7 +234,7 @@ export function createArenaBowlWorld() {
     material: wallMat,
     shape: new CANNON.Plane()
   })
-  ceilingBody.position.set(0, 4.4, 0)
+  ceilingBody.position.set(0, 4.5, 0)
   ceilingBody.quaternion.setFromEuler(Math.PI / 2, 0, 0)
   world.addBody(ceilingBody)
 
@@ -185,7 +244,8 @@ export function createArenaBowlWorld() {
 export function buildLocalLaunchStates(params: {
   existingDice: ArenaDie[]
   newDiceIds: string[]
-  aimAngle: number
+  targetX: number
+  targetZ: number
   power: number
   seed: number
 }): {
@@ -193,14 +253,11 @@ export function buildLocalLaunchStates(params: {
   existingPoses: Array<{ id: string; pos: Vec3Like; quat: QuatLike; prevFace: DieFace }>
 } {
   const rng = createSeededRng(params.seed)
-  const clampedPower = Math.max(0.35, Math.min(1.0, params.power || 0.72))
+  const ballistic = computeBallisticLaunch(params.targetX, params.targetZ, params.power)
+  const { startPos, dir, vel, clampedPower } = ballistic
   const count = params.newDiceIds.length
-  const baseLaunchR = count > 1 ? 2.15 : 2.35
-
-  const dirX = Math.cos(params.aimAngle)
-  const dirZ = Math.sin(params.aimAngle)
-  const perpX = -dirZ
-  const perpZ = dirX
+  const perpX = -dir.z
+  const perpZ = dir.x
 
   const faces: DieFace[] = [2, 3, 4, 5, 6, 'X']
   const launchStates: DieLaunchState[] = []
@@ -209,27 +266,28 @@ export function buildLocalLaunchStates(params: {
     const lateralIndex = count === 1 ? 0 : i - (count - 1) / 2
     const lateralOffset =
       count === 1
-        ? (rng() - 0.5) * 0.35
-        : lateralIndex * 0.92 + (rng() - 0.5) * 0.16
-    const radialJitter = (rng() - 0.5) * 0.25
+        ? (rng() - 0.5) * 0.14
+        : lateralIndex * 0.78 + (rng() - 0.5) * 0.16
+    const radialJitter = count === 1 ? 0 : (rng() - 0.5) * 0.24
 
-    const px = -dirX * (baseLaunchR + radialJitter) + perpX * lateralOffset
-    const pz = -dirZ * (baseLaunchR + radialJitter) + perpZ * lateralOffset
-    const py = 1.45 + (i % 2) * 0.55 + rng() * 0.22
+    const px = startPos.x - dir.x * radialJitter + perpX * lateralOffset
+    const pz = startPos.z - dir.z * radialJitter + perpZ * lateralOffset
+    const py = startPos.y + (count > 1 ? (i % 2) * 0.42 + rng() * 0.18 : 0)
 
-    const speed = (6.8 + clampedPower * 4.9) * (0.94 + rng() * 0.14)
-    const vx = dirX * speed + perpX * (rng() - 0.5) * 1.4
-    const vz = dirZ * speed + perpZ * (rng() - 0.5) * 1.4
-    const vy = -1.6 + rng() * 1.8
+    const lateralSpread = count === 1 ? (rng() - 0.5) * 0.48 : (rng() - 0.5) * 2.1
+    const speedScale = count === 1 ? 0.97 + rng() * 0.06 : 0.9 + rng() * 0.2
+    const vx = vel.x * speedScale + perpX * lateralSpread
+    const vz = vel.z * speedScale + perpZ * lateralSpread
+    const vy = vel.y + (count === 1 ? (rng() - 0.5) * 0.3 : (rng() - 0.5) * 1.1)
 
     const randomFace = faces[Math.floor(rng() * 6)]
     const quat = quaternionForFace(randomFace, rng() * Math.PI * 2)
 
-    const spinMag = 10 + clampedPower * 9
+    const spinMag = 7 + clampedPower * 16
     const angVel = {
-      x: dirZ * spinMag + (rng() - 0.5) * 9,
+      x: dir.z * spinMag + (rng() - 0.5) * 8,
       y: (rng() - 0.5) * 10,
-      z: -dirX * spinMag + (rng() - 0.5) * 9
+      z: -dir.x * spinMag + (rng() - 0.5) * 8
     }
 
     launchStates.push({
@@ -247,7 +305,7 @@ export function buildLocalLaunchStates(params: {
       return { id: d.id, pos: d.pos, quat: d.quat, prevFace: d.face }
     }
     const a = (idx / Math.max(1, params.existingDice.length)) * Math.PI * 2 + 0.35
-    const r = params.existingDice.length === 1 ? 0.15 : 1.05
+    const r = params.existingDice.length === 1 ? 0.0 : 1.05
     return {
       id: d.id,
       pos: { x: Math.cos(a) * r, y: DIE_HALF + 0.02, z: Math.sin(a) * r },
@@ -257,6 +315,56 @@ export function buildLocalLaunchStates(params: {
   })
 
   return { launchStates, existingPoses }
+}
+
+function applyDeterministicDieCollisionImpulse(
+  bodyA: CANNON.Body,
+  bodyB: CANNON.Body,
+  impactSpeed: number,
+  currentStep: number,
+  lastStepMap: Map<number, number>,
+  strikeImpact: boolean
+) {
+  if (!strikeImpact) return
+  if (impactSpeed < 2.8) return
+  if (bodyA.mass === 0 || bodyB.mass === 0) return
+
+  const lastA = lastStepMap.get(bodyA.id) ?? -99
+  const lastB = lastStepMap.get(bodyB.id) ?? -99
+  if (currentStep - lastA < 8 && currentStep - lastB < 8) return
+
+  lastStepMap.set(bodyA.id, currentStep)
+  lastStepMap.set(bodyB.id, currentStep)
+
+  let dx = bodyB.position.x - bodyA.position.x
+  let dz = bodyB.position.z - bodyA.position.z
+  const len = Math.max(0.05, Math.hypot(dx, dz))
+  dx /= len
+  dz /= len
+
+  const tx = -dz
+  const tz = dx
+
+  const strength = Math.max(0, Math.min(1.65, (impactSpeed - 5.8) / 3.6))
+  if (strength <= 0.04) return
+
+  const popY = 1.6 + strength * 2.9
+  const spinTorque = 6.5 + strength * 12.5
+  const pushXZ = 0.7 + strength * 1.45
+
+  bodyB.velocity.y = Math.max(bodyB.velocity.y, 0.5) + popY
+  bodyB.velocity.x += dx * pushXZ
+  bodyB.velocity.z += dz * pushXZ
+  bodyB.angularVelocity.x += tx * spinTorque + dx * 3.5
+  bodyB.angularVelocity.z += tz * spinTorque + dz * 3.5
+  bodyB.angularVelocity.y += strength * 4.5
+
+  bodyA.velocity.y = Math.max(bodyA.velocity.y, 0.4) + popY * 0.92
+  bodyA.velocity.x -= dx * pushXZ * 0.95
+  bodyA.velocity.z -= dz * pushXZ * 0.95
+  bodyA.angularVelocity.x -= tx * spinTorque * 0.92 - dx * 2.8
+  bodyA.angularVelocity.z -= tz * spinTorque * 0.92 - dz * 2.8
+  bodyA.angularVelocity.y -= strength * 3.6
 }
 
 export interface TrackedPhysicsDie {
@@ -287,16 +395,27 @@ export function startLiveThrowSimulation(params: {
   const dieShape = new CANNON.Box(new CANNON.Vec3(DIE_HALF, DIE_HALF, DIE_HALF))
   const tracked: TrackedPhysicsDie[] = []
   const dieBodyIds = new Set<number>()
-  let lastClackAt = 0
+  const bodyById = new Map<number, CANNON.Body>()
+  const lastImpulseStep = new Map<number, number>()
+  const pendingImpulses: Array<{ a: CANNON.Body; b: CANNON.Body; impact: number }> = []
+  let stepsRun = 0
+  let lastClackStep = -10
 
   const attachCollideListener = (body: CANNON.Body) => {
     body.addEventListener('collide', (ev: { body: CANNON.Body; contact: CANNON.ContactEquation }) => {
       const impact = Math.abs(ev.contact.getImpactVelocityAlongNormal())
-      if (impact < 1.35) return
-      const now = performance.now()
-      if (now - lastClackAt < 38) return
-      lastClackAt = now
       const isDieVsDie = dieBodyIds.has(ev.body.id)
+
+      if (isDieVsDie && body.id < ev.body.id && impact >= 2.8) {
+        const other = bodyById.get(ev.body.id)
+        if (other) {
+          pendingImpulses.push({ a: body, b: other, impact })
+        }
+      }
+
+      if (impact < 1.35) return
+      if (stepsRun - lastClackStep < 3) return
+      lastClackStep = stepsRun
       params.onCollide?.(
         impact,
         { x: body.position.x, y: body.position.y, z: body.position.z },
@@ -310,12 +429,13 @@ export function startLiveThrowSimulation(params: {
       mass: params.strikeImpact ? 1.0 : 0,
       material: dieMat,
       shape: dieShape,
-      linearDamping: 0.24,
-      angularDamping: 0.26
+      linearDamping: 0.08,
+      angularDamping: 0.12
     })
     body.position.set(ex.pos.x, ex.pos.y, ex.pos.z)
     body.quaternion.set(ex.quat.x, ex.quat.y, ex.quat.z, ex.quat.w)
     dieBodyIds.add(body.id)
+    bodyById.set(body.id, body)
     attachCollideListener(body)
     world.addBody(body)
     tracked.push({
@@ -332,14 +452,15 @@ export function startLiveThrowSimulation(params: {
       mass: 1.0,
       material: dieMat,
       shape: dieShape,
-      linearDamping: 0.22,
-      angularDamping: 0.24
+      linearDamping: 0.08,
+      angularDamping: 0.12
     })
     body.position.set(launch.pos.x, launch.pos.y, launch.pos.z)
     body.quaternion.set(launch.quat.x, launch.quat.y, launch.quat.z, launch.quat.w)
     body.velocity.set(launch.vel.x, launch.vel.y, launch.vel.z)
     body.angularVelocity.set(launch.angVel.x, launch.angVel.y, launch.angVel.z)
     dieBodyIds.add(body.id)
+    bodyById.set(body.id, body)
     attachCollideListener(body)
     world.addBody(body)
     tracked.push({
@@ -352,7 +473,6 @@ export function startLiveThrowSimulation(params: {
   }
 
   let accumulator = 0
-  let stepsRun = 0
   let calmFrames = 0
   let finished = false
 
@@ -361,9 +481,24 @@ export function startLiveThrowSimulation(params: {
     accumulator += Math.min(dt, 0.05)
 
     while (accumulator >= FIXED_DT && stepsRun < MAX_SIM_STEPS) {
+      pendingImpulses.length = 0
+      const stepIndex = stepsRun
       world.step(FIXED_DT)
-      accumulator -= FIXED_DT
       stepsRun++
+      accumulator -= FIXED_DT
+
+      if (pendingImpulses.length > 0) {
+        for (const hit of pendingImpulses) {
+          applyDeterministicDieCollisionImpulse(
+            hit.a,
+            hit.b,
+            hit.impact,
+            stepIndex,
+            lastImpulseStep,
+            params.strikeImpact
+          )
+        }
+      }
 
       let maxSpeedSq = 0
       let maxAngSq = 0
@@ -464,7 +599,8 @@ export function startLiveThrowSimulation(params: {
 export function simulateLocalThrow(params: {
   existingDice: ArenaDie[]
   newDiceIds: string[]
-  aimAngle: number
+  targetX: number
+  targetZ: number
   power: number
   strikeImpact: boolean
   seed: number
@@ -472,7 +608,8 @@ export function simulateLocalThrow(params: {
   const { launchStates, existingPoses } = buildLocalLaunchStates({
     existingDice: params.existingDice,
     newDiceIds: params.newDiceIds,
-    aimAngle: params.aimAngle,
+    targetX: params.targetX,
+    targetZ: params.targetZ,
     power: params.power,
     seed: params.seed
   })
@@ -489,7 +626,7 @@ export function simulateLocalThrow(params: {
   }
 
   const { settledDice, bumpedEvents } = sim.buildSettledResult()
-  const settleMs = Math.max(950, Math.min(2500, Math.round(guard * FIXED_DT * 1000) + 140))
+  const settleMs = Math.max(950, Math.min(2800, Math.round(guard * FIXED_DT * 1000) + 150))
 
   return {
     launchStates,
@@ -499,4 +636,3 @@ export function simulateLocalThrow(params: {
     settleMs
   }
 }
-

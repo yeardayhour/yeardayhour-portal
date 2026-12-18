@@ -68,7 +68,7 @@
         type="button"
         @click="$emit('roll')"
         :disabled="isBusy"
-        class="w-full h-11 px-4 rounded-xl font-semibold text-sm text-white transition-transform active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+        class="pressable w-full h-11 px-4 rounded-xl font-semibold text-sm text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shadow-sm"
         :class="isAllIn ? 'bg-[var(--joycon-coral)] hover:opacity-90' : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)]'"
       >
         <span v-if="gameState.turnState === 'rolling'">주사위 던지는 중...</span>
@@ -82,7 +82,7 @@
         v-if="gameState.turnState === 'can_pass_or_roll'"
         type="button"
         @click="$emit('pass')"
-        class="w-full h-10 px-4 rounded-xl font-semibold text-xs text-[var(--text-primary)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] cursor-pointer transition-colors whitespace-nowrap"
+        class="pressable w-full h-10 px-4 rounded-xl font-semibold text-xs text-[var(--text-primary)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] cursor-pointer whitespace-nowrap"
       >
         턴 넘기기 (안전하게 멈추기)
       </button>

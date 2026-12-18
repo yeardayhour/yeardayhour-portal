@@ -112,29 +112,34 @@
         <div class="switch-console-frame w-full">
           <div class="joycon-rail joycon-left" aria-hidden="true"></div>
           <div class="p-5 sm:p-7 space-y-5">
-            <!-- Mode Tabs -->
-            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-subtle)]">
+            <!-- Mode Tabs (Sliding Apple Segmented Control) -->
+            <div class="relative grid grid-cols-3 p-1 rounded-xl bg-[var(--bg-subtle)]">
+              <div
+                class="absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-[var(--bg-elevated)] shadow-sm pointer-events-none transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]"
+                :style="{ transform: `translateX(${activeTabIndex * 100}%)` }"
+                aria-hidden="true"
+              ></div>
               <button
                 type="button"
                 @click="activeTab = 'online'"
-                class="py-2.5 px-2 rounded-lg font-semibold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap"
-                :class="activeTab === 'online' ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)]'"
+                class="relative z-10 py-2.5 px-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                :class="activeTab === 'online' ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'"
               >
                 친구와 온라인
               </button>
               <button
                 type="button"
                 @click="activeTab = 'local'"
-                class="py-2.5 px-2 rounded-lg font-semibold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap"
-                :class="activeTab === 'local' ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)]'"
+                class="relative z-10 py-2.5 px-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                :class="activeTab === 'local' ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'"
               >
                 한 기기 로컬
               </button>
               <button
                 type="button"
                 @click="activeTab = 'ai'"
-                class="py-2.5 px-2 rounded-lg font-semibold text-xs sm:text-sm transition-all cursor-pointer whitespace-nowrap"
-                :class="activeTab === 'ai' ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)]'"
+                class="relative z-10 py-2.5 px-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                :class="activeTab === 'ai' ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'"
               >
                 AI 연습 대전
               </button>
@@ -543,8 +548,13 @@
             :matched-faces="game.state.matchedFaces"
             :floating-msg="game.state.floatingMsg"
             :throw-animation="game.activeThrowAnimation.value"
-            @throw-gesture="(angle, power) => game.rollAction({ aimAngle: angle, power })"
-            @aim-change="(angle, power) => game.setAimParams(angle, power)"
+            :aim-target-x="game.currentAim.targetX"
+            :aim-target-z="game.currentAim.targetZ"
+            :aim-power="game.currentAim.power"
+            :locked-face="game.currentAim.lockedFace"
+            @throw-gesture="(tx, tz, power) => game.rollAction({ targetX: tx, targetZ: tz, power })"
+            @aim-change="(tx, tz, power, lockedFace) => game.setAimParams(tx, tz, power, lockedFace)"
+            @power-change="(power) => game.setPower(power)"
           />
 
           <!-- Desktop Quick Reactions & Recent Event Feed -->
@@ -557,7 +567,7 @@
                   :key="em"
                   type="button"
                   @click="game.sendEmoji(em)"
-                  class="w-9 h-9 rounded-xl bg-[var(--bg-input)] hover:bg-[var(--bg-subtle)] text-lg flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+                  class="pressable w-9 h-9 rounded-xl bg-[var(--bg-input)] hover:bg-[var(--bg-subtle)] text-lg flex items-center justify-center cursor-pointer"
                 >
                   {{ em }}
                 </button>
@@ -578,14 +588,14 @@
         </div>
 
         <!-- MOBILE BOTTOM THUMB ACTION DOCK -->
-        <div class="lg:hidden w-full pt-2 pb-[max(8px,env(safe-area-inset-bottom))] space-y-2">
+        <div class="lg:hidden w-full pt-1 pb-[max(8px,env(safe-area-inset-bottom))] space-y-2">
           <template v-if="game.isMyTurn.value">
             <div class="flex gap-2">
               <button
                 type="button"
                 @click="game.rollAction()"
                 :disabled="isTurnBusy"
-                class="flex-1 h-12 px-4 rounded-2xl font-display font-bold text-sm text-white transition-transform active:scale-[0.98] disabled:opacity-50 cursor-pointer whitespace-nowrap shadow-sm"
+                class="pressable flex-1 h-12 px-4 rounded-2xl font-display font-bold text-sm text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shadow-sm"
                 :class="game.isAllIn.value ? 'bg-[var(--joycon-coral)]' : 'bg-[var(--accent)]'"
               >
                 <span v-if="game.state.turnState === 'rolling'">주사위 던지는 중...</span>
@@ -599,7 +609,7 @@
                 v-if="game.state.turnState === 'can_pass_or_roll'"
                 type="button"
                 @click="game.passTurn"
-                class="h-12 px-4 rounded-2xl font-semibold text-sm text-[var(--text-primary)] bg-[var(--bg-elevated)] border border-[var(--border-strong)] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
+                class="pressable h-12 px-4 rounded-2xl font-semibold text-sm text-[var(--text-primary)] bg-[var(--bg-elevated)] border border-[var(--border-strong)] cursor-pointer whitespace-nowrap shrink-0"
               >
                 턴 넘기기
               </button>
@@ -762,6 +772,7 @@ const game = useGame()
 const sound = useSound()
 
 const activeTab = ref<'online' | 'local' | 'ai'>('online')
+const activeTabIndex = computed(() => (activeTab.value === 'online' ? 0 : activeTab.value === 'local' ? 1 : 2))
 const playerName = ref('플레이어')
 const inputRoomCode = ref('')
 const invitedRoomCode = ref('')

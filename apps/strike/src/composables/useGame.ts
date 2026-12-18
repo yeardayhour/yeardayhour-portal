@@ -141,7 +141,17 @@ const toastBanner = ref('')
 const socketConnected = ref(false)
 const activeThrowAnimation = ref<ThrowAnimationPayload | null>(null)
 const liveTelemetryMsg = ref('')
-const currentAim = reactive({ angle: -Math.PI * 0.5, power: 0.74 })
+const currentAim = reactive<{
+  targetX: number
+  targetZ: number
+  power: number
+  lockedFace: DieFace | null
+}>({
+  targetX: 0,
+  targetZ: 0,
+  power: 0.68,
+  lockedFace: null
+})
 
 let throwSeq = 0
 let socket: Socket | null = null
@@ -248,9 +258,22 @@ const getNextActivePlayerIndex = (currentIndex: number): number => {
 }
 
 export const useGame = () => {
-  const setAimParams = (angle: number, power: number) => {
-    currentAim.angle = angle
-    currentAim.power = power
+  const setAimParams = (
+    targetX: number,
+    targetZ: number,
+    power?: number,
+    lockedFace: DieFace | null = null
+  ) => {
+    currentAim.targetX = targetX
+    currentAim.targetZ = targetZ
+    if (typeof power === 'number') {
+      currentAim.power = Math.max(0.15, Math.min(1.0, power))
+    }
+    currentAim.lockedFace = lockedFace
+  }
+
+  const setPower = (power: number) => {
+    currentAim.power = Math.max(0.15, Math.min(1.0, power))
   }
 
   const nextTurn = () => {
@@ -271,12 +294,15 @@ export const useGame = () => {
     state.matchedFaces = []
     state.floatingMsg = ''
     liveTelemetryMsg.value = ''
+    currentAim.targetX = 0
+    currentAim.targetZ = 0
+    currentAim.lockedFace = null
 
     const nextPlayer = state.players[state.currentPlayerIndex]
     if (state.arenaDice.length === 0) {
       state.message = `투기장이 비었습니다! ${nextPlayer.name} 님은 남은 주사위를 모두 던져야 합니다 (ALL IN).`
     } else {
-      state.message = `${nextPlayer.name} 님의 차례입니다. 드래그해 조준하거나 던지세요!`
+      state.message = `${nextPlayer.name} 님의 차례입니다. 조준점을 맞춰 던져보세요!`
     }
 
     if (state.mode === 'ai' && nextPlayer.name.startsWith('AI ') && !nextPlayer.isEliminated) {
@@ -402,10 +428,21 @@ export const useGame = () => {
     if (state.status !== 'playing') return
     const currentP = state.players[state.currentPlayerIndex]
     if (!currentP || !currentP.name.startsWith('AI ') || currentP.diceCount <= 0) return
-    rollAction({
-      aimAngle: -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4,
-      power: 0.65 + Math.random() * 0.3
-    })
+
+    let targetX = (Math.random() - 0.5) * 0.65
+    let targetZ = (Math.random() - 0.5) * 0.65
+    let power = 0.58 + Math.random() * 0.34
+
+    if (state.strikeImpact && state.arenaDice.length > 0 && Math.random() < 0.65) {
+      const victim = state.arenaDice[Math.floor(Math.random() * state.arenaDice.length)]
+      if (victim.pos) {
+        targetX = victim.pos.x
+        targetZ = victim.pos.z
+        power = 0.78 + Math.random() * 0.20
+      }
+    }
+
+    rollAction({ targetX, targetZ, power })
   }
 
   const handleAiDecision = () => {
@@ -509,17 +546,21 @@ export const useGame = () => {
   }
 
   // 3. Roll Action (Physics-driven 3D launch)
-  const rollAction = (opts?: { aimAngle?: number; power?: number }) => {
+  const rollAction = (opts?: { targetX?: number; targetZ?: number; power?: number }) => {
     if (state.status !== 'playing') return
     if (state.turnState === 'rolling' || state.turnState === 'resolving') return
 
-    const aimAngle = typeof opts?.aimAngle === 'number' ? opts.aimAngle : currentAim.angle
-    const power = typeof opts?.power === 'number' ? opts.power : currentAim.power
+    const targetX = typeof opts?.targetX === 'number' ? opts.targetX : currentAim.targetX
+    const targetZ = typeof opts?.targetZ === 'number' ? opts.targetZ : currentAim.targetZ
+    const power = typeof opts?.power === 'number'
+      ? Math.max(0.15, Math.min(1.0, opts.power))
+      : currentAim.power
 
     if (state.mode === 'online' && socket) {
       socket.emit('roll_action', {
         roomCode: state.roomCode,
-        aimAngle,
+        targetX,
+        targetZ,
         power
       })
       return
@@ -548,7 +589,8 @@ export const useGame = () => {
     const sim = simulateLocalThrow({
       existingDice: state.arenaDice,
       newDiceIds,
-      aimAngle,
+      targetX,
+      targetZ,
       power,
       strikeImpact: state.strikeImpact,
       seed
@@ -881,6 +923,7 @@ export const useGame = () => {
     liveTelemetryMsg,
     currentAim,
     setAimParams,
+    setPower,
     setLiveTelemetry,
     notify,
     startNewGame,

@@ -33,6 +33,7 @@
   --font-body: 'Pretendard Variable', 'Pretendard', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 [data-theme="dark"] {
@@ -58,8 +59,8 @@
   --danger: #ff6961;
   --success: #34d399;
 
-  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.3);
-  --shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.34);
+  --shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.48);
 }
 
 html,
@@ -104,6 +105,14 @@ input:focus-visible {
 .font-display { font-family: var(--font-display); }
 .font-mono-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
+.pressable {
+  transition: transform 0.18s var(--ease-spring), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.972);
+}
+
 .topbar {
   position: sticky;
   top: 0;
@@ -139,6 +148,44 @@ input:focus-visible {
   border: 1px solid var(--border-hairline);
   border-radius: 20px;
   box-shadow: var(--shadow-card);
+}
+
+/* Tactile Apple-style Power Slider */
+.strike-power-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+
+.strike-power-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  transition: transform 0.16s var(--ease-spring), box-shadow 0.16s ease;
+}
+
+.strike-power-slider:active::-webkit-slider-thumb {
+  transform: scale(1.14);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.strike-power-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  transition: transform 0.16s var(--ease-spring);
 }
 
 .theme-switch {
@@ -177,7 +224,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s var(--ease-settle);
+  transition: transform 0.22s var(--ease-spring);
 }
 
 [data-theme="dark"] .theme-switch-thumb { transform: translateX(14px); }
