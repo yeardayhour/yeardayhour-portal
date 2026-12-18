@@ -570,8 +570,10 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.mount("/youtubesynk/static", StaticFiles(directory=STATIC_DIR), name="youtubesynk_static")
 
 @app.get("/", response_class=FileResponse)
+@app.get("/index.html", response_class=FileResponse)
 @app.get("/youtubesynk", response_class=FileResponse)
 @app.get("/youtubesynk/", response_class=FileResponse)
+@app.get("/youtubesynk/index.html", response_class=FileResponse)
 async def serve_index():
     index_file = os.path.join(STATIC_DIR, "index.html")
     if os.path.exists(index_file):

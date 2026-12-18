@@ -106,15 +106,21 @@ app = FastAPI(title="LoL Daily Summary Dashboard", lifespan=lifespan)
 # 정적 파일 마운트
 static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
+app.mount("/kakaolol/static", StaticFiles(directory=static_dir), name="kakaolol_static")
 
 
 @app.get("/")
+@app.get("/index.html")
+@app.get("/kakaolol")
+@app.get("/kakaolol/")
+@app.get("/kakaolol/index.html")
 async def serve_index():
     index_file = os.path.join(static_dir, "index.html")
     return FileResponse(index_file)
 
 
 @app.get("/api/config")
+@app.get("/kakaolol/api/config")
 async def get_config():
     return load_config()
 
@@ -130,6 +136,7 @@ class ConfigUpdateModel(BaseModel):
 
 
 @app.post("/api/config")
+@app.post("/kakaolol/api/config")
 async def set_config(new_config: ConfigUpdateModel):
     data = new_config.dict()
     save_config(data)
@@ -138,6 +145,7 @@ async def set_config(new_config: ConfigUpdateModel):
 
 
 @app.post("/api/trigger")
+@app.post("/kakaolol/api/trigger")
 async def trigger_now():
     """지금 즉시 전적을 수집하여 카카오톡으로 전송"""
     try:
@@ -157,6 +165,7 @@ async def trigger_now():
 # 🔑 카카오 OAuth 로그인 / 재연동 엔드포인트
 # ==========================================
 @app.get("/api/auth/status")
+@app.get("/kakaolol/api/auth/status")
 async def get_auth_status():
     """현재 카카오 토큰 상태 확인"""
     if os.path.exists(TOKEN_FILE_PATH):
@@ -171,14 +180,16 @@ async def get_auth_status():
 
 
 @app.get("/api/auth/kakao/login")
+@app.get("/kakaolol/api/auth/kakao/login")
 async def kakao_login_redirect(request: Request):
     """카카오 로그인 인증 URL로 리다이렉트"""
     # 현재 요청 도메인 감지 (localhost 또는 yeardayhour.duckdns.org)
     host = request.headers.get("host", "localhost:8007")
+    proto = request.headers.get("x-forwarded-proto", "https" if "duckdns.org" in host else "http")
     if "duckdns.org" in host:
-        redirect_uri = "http://yeardayhour.duckdns.org/kakaolol/oauth"
+        redirect_uri = f"{proto}://{host}/kakaolol/oauth"
     else:
-        redirect_uri = f"http://{host}/oauth"
+        redirect_uri = f"{proto}://{host}/oauth"
 
     params = {
         "client_id": REST_API_KEY,
@@ -191,6 +202,7 @@ async def kakao_login_redirect(request: Request):
 
 
 @app.get("/oauth")
+@app.get("/kakaolol/oauth")
 async def kakao_oauth_callback(code: str = None, error: str = None, error_description: str = None, request: Request = None):
     """카카오 OAuth 인가 코드 콜백 처리 및 토큰 교환"""
     if error:
@@ -200,10 +212,11 @@ async def kakao_oauth_callback(code: str = None, error: str = None, error_descri
         raise HTTPException(status_code=400, detail="인가 코드가 없습니다.")
 
     host = request.headers.get("host", "localhost:8007")
+    proto = request.headers.get("x-forwarded-proto", "https" if "duckdns.org" in host else "http")
     if "duckdns.org" in host:
-        redirect_uri = "http://yeardayhour.duckdns.org/kakaolol/oauth"
+        redirect_uri = f"{proto}://{host}/kakaolol/oauth"
     else:
-        redirect_uri = f"http://{host}/oauth"
+        redirect_uri = f"{proto}://{host}/oauth"
 
     token_url = "https://kauth.kakao.com/oauth/token"
     headers = {"Content-Type": "application/x-www-form-urlencoded;charset=utf-8"}

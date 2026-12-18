@@ -211,6 +211,59 @@ app.use('/drop', createDropRouter({
   publicDir: path.join(__dirname, 'apps/drop/public'),
 }));
 
+// Static UI previews for Python FastAPI apps when running outside Docker Compose
+for (const [mountPath, staticDir] of [
+  ['/fastapi', path.join(__dirname, 'apps/fastapi-lab/static')],
+  ['/youtubesynk', path.join(__dirname, 'apps/youtubesynk/static')],
+  ['/kakaolol', path.join(__dirname, 'apps/kakaolol/static')],
+  ['/couple', path.join(__dirname, 'apps/couple/static')],
+]) {
+  app.get(mountPath, (req, res, next) => {
+    if (req.originalUrl.split('?')[0] === mountPath) return res.redirect(301, `${mountPath}/`);
+    return next();
+  });
+  app.use(`${mountPath}/static`, express.static(staticDir));
+  app.use(mountPath, express.static(staticDir));
+  app.get(`${mountPath}/*`, (_req, res) => {
+    res.sendFile(path.join(staticDir, 'index.html'));
+  });
+}
+
+// Helpful fallback for Docker/Nuxt/Python apps not running inside Node dev gateway
+for (const [mountPath, title, liveUrl] of [
+  ['/champdle', 'Champdle', 'https://yeardayhour.duckdns.org/champdle/'],
+  ['/pokemantle', 'Pokémantle', 'https://yeardayhour.duckdns.org/pokemantle/'],
+]) {
+  app.get([mountPath, `${mountPath}/`, `${mountPath}/*`], (_req, res) => {
+    res.status(200).send(`<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title} · yeardayhour</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"Pretendard",sans-serif;background:#f5f5f7;color:#1d1d1f;padding:24px}
+    .card{max-width:440px;width:100%;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:20px;padding:28px;box-shadow:0 12px 32px rgba(0,0,0,.06)}
+    h1{margin:0 0 8px;font-size:22px} p{margin:0 0 20px;color:#515154;line-height:1.55;font-size:14px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap}
+    a{text-decoration:none;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px}
+    .primary{background:#0071e3;color:#fff}.ghost{background:#f2f2f7;color:#1d1d1f}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>${title}</h1>
+    <p>이 서비스는 Python FastAPI + Nuxt 3 컨테이너 환경(Docker Compose / OCI)에서 실행됩니다. AI Studio 미리보기에서는 Node.js 기반 서비스(Strike, One Card, LoLSearch, 임시 드롭)를 바로 테스트할 수 있습니다.</p>
+    <div class="actions">
+      <a class="primary" href="${liveUrl}" target="_blank" rel="noopener noreferrer">실서버에서 열기</a>
+      <a class="ghost" href="/">← 포털로 돌아가기</a>
+    </div>
+  </div>
+</body>
+</html>`);
+  });
+}
+
 app.use('/backend', (_req, res) => res.status(404).end());
 app.use(express.static(PORTAL_ROOT));
 app.get('/', (_req, res) => {

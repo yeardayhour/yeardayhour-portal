@@ -64,6 +64,12 @@ def secret_index(puzzle_number: int) -> int:
     return SECRET_INDEXES[puzzle_number % POKEMON_SIZE]
 
 
+@app.get("/")
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "pokemantle-api"}
+
+
 @app.get(
     "/languages",
     response_model=List[str],

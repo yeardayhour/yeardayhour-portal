@@ -101,6 +101,12 @@ def normalize_champion_name(s) -> str:
     return re.sub(r"[^a-zA-Z0-9가-힣]", "", str(s)).lower()
 
 
+@app.get("/")
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "champdle-api"}
+
+
 @app.get(
     "/languages",
     response_model=List[str],

@@ -9,6 +9,7 @@ app = FastAPI(title='FastAPI Lab', version='1.0.0')
 # Ensure static directory exists
 os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/fastapi/static", StaticFiles(directory="static"), name="fastapi_static")
 
 DATA_FILE = "board_data.json"
 
@@ -84,6 +85,10 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 @app.get('/')
+@app.get('/index.html')
+@app.get('/fastapi')
+@app.get('/fastapi/')
+@app.get('/fastapi/index.html')
 def read_root():
     # Provide the html directly for the root route
     with open("static/index.html", "r", encoding="utf-8") as f:
@@ -91,14 +96,17 @@ def read_root():
     return HTMLResponse(content=html)
 
 @app.get('/data')
+@app.get('/fastapi/data')
 def get_board_data():
     return {"bg_mode": manager.bg_mode, "total_strokes": len(manager.history), "history": manager.history}
 
 @app.get('/board_data.json')
+@app.get('/fastapi/board_data.json')
 def get_board_data_json():
     return {"bg_mode": manager.bg_mode, "total_strokes": len(manager.history), "history": manager.history}
 
 @app.get('/ranking')
+@app.get('/fastapi/ranking')
 def get_ranking():
     return {
         'category': 'game',
@@ -110,6 +118,7 @@ def get_ranking():
     }
 
 @app.websocket("/ws")
+@app.websocket("/fastapi/ws")
 async def websocket_endpoint(websocket: WebSocket):
     await manager.connect(websocket)
     try:
