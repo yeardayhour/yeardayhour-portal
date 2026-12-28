@@ -5,6 +5,24 @@ import fluentPlugin from "rollup-plugin-fluent-vue"
 export default defineNuxtConfig({
   app: {
     baseURL: process.env.NUXT_APP_BASE_URL || '/',
+    head: {
+      title: 'Champdle · yeardayhour',
+      meta: [
+        { name: 'description', content: '매일 새로운 리그 오브 레전드 챔피언을 속성 단서로 추리해 맞추는 데일리 퍼즐' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'yeardayhour' },
+        { property: 'og:url', content: 'https://yeardayhour.duckdns.org/champdle/' },
+        { property: 'og:title', content: 'Champdle · 데일리 LoL 챔피언 추리' },
+        { property: 'og:description', content: '매일 새로운 리그 오브 레전드 챔피언을 속성 단서로 추리해 맞추는 데일리 퍼즐' },
+        { property: 'og:image', content: 'https://yeardayhour.duckdns.org/og/champdle.png' },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: 'Champdle · 데일리 LoL 챔피언 추리' },
+        { name: 'twitter:description', content: '매일 새로운 리그 오브 레전드 챔피언 추리 게임' },
+        { name: 'twitter:image', content: 'https://yeardayhour.duckdns.org/og/champdle.png' },
+      ],
+    },
   },
   modules: ["@nuxtjs/tailwindcss", "@nuxtjs/color-mode", "@pinia/nuxt"],
   typescript: {

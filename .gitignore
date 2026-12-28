@@ -23,6 +23,7 @@ apps/kakaolol/config.json
 apps/kakaolol/data/
 apps/couple/data/
 apps/drop/data/
+apps/reflexlab/data/
 .well-known/
 
 # Heavy static sprite/image blobs (mounted externally on OCI)

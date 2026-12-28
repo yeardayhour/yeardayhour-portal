@@ -5,6 +5,24 @@ import fluentPlugin from "rollup-plugin-fluent-vue"
 export default defineNuxtConfig({
   app: {
     baseURL: process.env.NUXT_APP_BASE_URL || '/',
+    head: {
+      title: 'Pokémantle · yeardayhour',
+      meta: [
+        { name: 'description', content: '타입·세대·특성 힌트와 유사도를 단서로 오늘의 포켓몬을 찾아내는 데일리 게임' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'yeardayhour' },
+        { property: 'og:url', content: 'https://yeardayhour.duckdns.org/pokemantle/' },
+        { property: 'og:title', content: 'Pokémantle · 데일리 포켓몬 추리' },
+        { property: 'og:description', content: '타입·세대·특성 힌트와 유사도를 단서로 오늘의 포켓몬을 찾아내는 데일리 게임' },
+        { property: 'og:image', content: 'https://yeardayhour.duckdns.org/og/pokemantle.png' },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: 'Pokémantle · 데일리 포켓몬 추리' },
+        { name: 'twitter:description', content: '힌트와 유사도로 오늘의 포켓몬을 맞추는 데일리 게임' },
+        { name: 'twitter:image', content: 'https://yeardayhour.duckdns.org/og/pokemantle.png' },
+      ],
+    },
   },
   modules: ["@nuxtjs/tailwindcss", "@nuxtjs/color-mode", "@pinia/nuxt"],
   typescript: {

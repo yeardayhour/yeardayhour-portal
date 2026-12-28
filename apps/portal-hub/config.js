@@ -39,6 +39,19 @@ const PORTAL_CONFIG = {
       tags: ["Nuxt 3", "FastAPI", "Daily"]
     },
     {
+      id: "reflexlab",
+      title: "ReflexLab",
+      category: "게임 · 벤치마크",
+      filterGroup: "game",
+      featured: true,
+      accent: "#06B6D4",
+      accentEnd: "#0E7490",
+      accentSoft: "rgba(6, 182, 212, 0.16)",
+      description: "반응속도·에임·순서/숫자기억·침팬지 테스트 5종과 5축 레이더 티어 및 실시간 랭킹 보드",
+      path: "/reflex/",
+      tags: ["Benchmark", "Radar", "Ranking"]
+    },
+    {
       id: "strike",
       title: "Strike",
       category: "게임",
@@ -63,6 +76,32 @@ const PORTAL_CONFIG = {
       tags: ["Vue 3", "Socket.IO", "Card"]
     },
     {
+      id: "soundmesh",
+      title: "SoundMesh",
+      category: "도구 · 오디오",
+      filterGroup: "tool",
+      featured: true,
+      accent: "#EC4899",
+      accentEnd: "#BE185D",
+      accentSoft: "rgba(236, 72, 153, 0.16)",
+      description: "유클리드 리듬 생성기와 WebAudio 실시간 신스로 친구들과 합주하고 WAV로 저장하는 스튜디오",
+      path: "/soundmesh/",
+      tags: ["WebAudio", "Euclidean", "WAV"]
+    },
+    {
+      id: "sandforge",
+      title: "SandForge",
+      category: "도구 · 물리 실험",
+      filterGroup: "tool",
+      featured: true,
+      accent: "#F59E0B",
+      accentEnd: "#B45309",
+      accentSoft: "rgba(245, 158, 11, 0.16)",
+      description: "모래·물·용암·산성액·화약·번개 등 14가지 원소가 실시간 반응하는 60fps 모래 물리 실험실",
+      path: "/sandforge/",
+      tags: ["Automata", "Chemistry", "60FPS"]
+    },
+    {
       id: "pickroom",
       title: "PickRoom",
       category: "도구 · 파티",
@@ -80,7 +119,6 @@ const PORTAL_CONFIG = {
       title: "YouTube Synk",
       category: "도구 · 워치파티",
       filterGroup: "tool",
-      featured: true,
       accent: "#DC2626",
       accentEnd: "#991B1B",
       accentSoft: "rgba(220, 38, 38, 0.16)",
@@ -93,7 +131,6 @@ const PORTAL_CONFIG = {
       title: "MNIST 154B",
       category: "도구 · AI 실험",
       filterGroup: "tool",
-      featured: true,
       accent: "#6D28D9",
       accentEnd: "#4C1D95",
       accentSoft: "rgba(109, 40, 217, 0.16)",

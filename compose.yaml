@@ -233,6 +233,37 @@ services:
         aliases:
           - pickroom
 
+  soundmesh:
+    build: ./apps/soundmesh
+    container_name: soundmesh
+    restart: unless-stopped
+    networks:
+      portal_net:
+        aliases:
+          - soundmesh
+
+  sandforge:
+    build: ./apps/sandforge
+    container_name: sandforge
+    restart: unless-stopped
+    networks:
+      portal_net:
+        aliases:
+          - sandforge
+
+  reflexlab:
+    build: ./apps/reflexlab
+    container_name: reflexlab
+    restart: unless-stopped
+    volumes:
+      - ./apps/reflexlab/data:/data
+    environment:
+      - REFLEX_DATA_FILE=/data/scores.json
+    networks:
+      portal_net:
+        aliases:
+          - reflexlab
+
 networks:
   portal_net:
     name: portal_net
