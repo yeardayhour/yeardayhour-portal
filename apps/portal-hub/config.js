@@ -63,16 +63,43 @@ const PORTAL_CONFIG = {
       tags: ["Vue 3", "Socket.IO", "Card"]
     },
     {
+      id: "pickroom",
+      title: "PickRoom",
+      category: "도구 · 파티",
+      filterGroup: "tool",
+      featured: true,
+      accent: "#EA580C",
+      accentEnd: "#C2410C",
+      accentSoft: "rgba(234, 88, 12, 0.16)",
+      description: "친구들과 실시간 동기화 룰렛·사다리·내전 팀 밸런서·투표를 함께 돌리는 파티 결정 스튜디오",
+      path: "/pick/",
+      tags: ["WebSocket", "룰렛·사다리", "팀 밸런서"]
+    },
+    {
       id: "youtubesynk",
       title: "YouTube Synk",
       category: "도구 · 워치파티",
       filterGroup: "tool",
+      featured: true,
       accent: "#DC2626",
       accentEnd: "#991B1B",
       accentSoft: "rgba(220, 38, 38, 0.16)",
       description: "친구들과 유튜브 영상을 실시간으로 동기화해 함께 보고 채팅하는 워치파티",
       path: "/youtubesynk/",
       tags: ["FastAPI", "WebSocket", "Watch Party"]
+    },
+    {
+      id: "mnist154",
+      title: "MNIST 154B",
+      category: "도구 · AI 실험",
+      filterGroup: "tool",
+      featured: true,
+      accent: "#6D28D9",
+      accentEnd: "#4C1D95",
+      accentSoft: "rgba(109, 40, 217, 0.16)",
+      description: "가중치까지 단 154바이트의 NumPy 코드로 손글씨 숫자(0~9)를 실시간 분류하고 TTA로 정확도를 비교하는 AI 체험장",
+      path: "/mnist154/",
+      tags: ["NumPy", "154 Bytes", "TTA"]
     },
     {
       id: "drop",
@@ -121,18 +148,6 @@ const PORTAL_CONFIG = {
       description: "WebSocket 기반 실시간 공유 화이트보드 및 비동기 백엔드 실험 공간",
       path: "/fastapi/",
       tags: ["Python", "FastAPI", "Whiteboard"]
-    },
-    {
-      id: "mnist154",
-      title: "MNIST 154B",
-      category: "도구 · AI 실험",
-      filterGroup: "tool",
-      accent: "#6D28D9",
-      accentEnd: "#4C1D95",
-      accentSoft: "rgba(109, 40, 217, 0.16)",
-      description: "가중치까지 단 154바이트의 NumPy 코드로 손글씨 숫자(0~9)를 실시간 분류하고 TTA로 정확도를 비교하는 AI 체험장",
-      path: "/mnist154/",
-      tags: ["NumPy", "154 Bytes", "TTA"]
     }
   ]
 };

@@ -70,6 +70,49 @@ html, body {
   letter-spacing: 0.005em;
 }
 
+.ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(640px 340px at 14% 4%, rgba(0, 149, 232, 0.08), transparent 70%),
+    radial-gradient(620px 340px at 88% 6%, rgba(255, 59, 48, 0.07), transparent 70%);
+}
+
+[data-theme="dark"] .ambient-backdrop {
+  background:
+    radial-gradient(680px 380px at 14% 4%, rgba(0, 180, 216, 0.11), transparent 72%),
+    radial-gradient(640px 360px at 88% 6%, rgba(255, 69, 58, 0.09), transparent 72%);
+}
+
+/* Switch Console Frame */
+.switch-console-frame {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 10px;
+  border-radius: 26px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.joycon-rail { width: 10px; }
+.joycon-left { background-color: #0095e8; }
+.joycon-right { background-color: #ff3b30; }
+[data-theme="dark"] .joycon-left { background-color: #00b4d8; }
+[data-theme="dark"] .joycon-right { background-color: #ff453a; }
+
+.switch-screen {
+  min-width: 0;
+}
+
+.switch-screen > .surface-card {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 button, input, textarea, select {
   font-family: var(--font-body);
   font-size: inherit;
@@ -890,6 +933,15 @@ a {
   .surface-card {
     padding: 20px;
     border-radius: 16px;
+  }
+
+  .switch-console-frame {
+    grid-template-columns: 6px minmax(0, 1fr) 6px;
+    border-radius: 20px;
+  }
+
+  .joycon-rail {
+    width: 6px;
   }
 
   .scores-grid {

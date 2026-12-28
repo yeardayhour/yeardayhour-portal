@@ -161,6 +161,12 @@ p = argmin(
     });
   }
 
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'portal-theme' && (e.newValue === 'light' || e.newValue === 'dark')) {
+      syncThemeUI(e.newValue);
+    }
+  });
+
   // Score breakdown DOM setup
   const scoreRows = [];
   for (let d = 0; d < 10; d++) {

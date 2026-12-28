@@ -20,9 +20,10 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=1.0">
+  <link rel="stylesheet" href="./styles.css?v=2.0">
 </head>
 <body>
+  <div class="ambient-backdrop" aria-hidden="true"></div>
   <header class="topbar">
     <div class="topbar-inner">
       <a href="/" class="brand-wordmark">← yeardayhour</a>
@@ -59,8 +60,11 @@
       </div>
     </section>
 
-    <!-- Interactive Playground -->
-    <section id="playground" class="surface-card" aria-labelledby="playground-heading">
+    <!-- Interactive Playground (Switch Console Frame) -->
+    <div class="switch-console-frame">
+      <div class="joycon-rail joycon-left" aria-hidden="true"></div>
+      <div class="switch-screen">
+        <section id="playground" class="surface-card" aria-labelledby="playground-heading">
       <div class="card-head">
         <div>
           <h2 id="playground-heading" class="section-title">직접 써보기</h2>
@@ -181,6 +185,9 @@
         <div class="scores-grid" id="scores-grid"></div>
       </div>
     </section>
+      </div>
+      <div class="joycon-rail joycon-right" aria-hidden="true"></div>
+    </div>
 
     <!-- Code & Internals -->
     <section id="how-it-works" class="surface-card" aria-labelledby="code-heading">
@@ -240,6 +247,6 @@
 
   <div id="toast-banner" class="toast-banner" role="status" aria-live="polite" hidden></div>
 
-  <script src="./app.js?v=1.0"></script>
+  <script src="./app.js?v=2.0"></script>
 </body>
 </html>

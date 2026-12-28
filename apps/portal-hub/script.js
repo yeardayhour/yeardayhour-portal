@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
     kakaolol: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
     "fastapi-lab": `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2"/></svg>`,
     mnist154: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17c0-3 1.5-5 3-5s3 2 3 5"/><path d="M10 10c.5-2 2-3 4-3"/></svg>`,
+    pickroom: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/><path d="M12 12l-6.4 6.4"/><path d="M12 12L3 12"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>`,
     default: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12h6M12 9v6"/></svg>`
   };
 
@@ -118,6 +119,12 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (_e) {}
     });
   }
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === "portal-theme" && (e.newValue === "light" || e.newValue === "dark")) {
+      syncThemeUI(e.newValue);
+    }
+  });
 
   function updateClock() {
     const clockEl = document.getElementById("clock-time");

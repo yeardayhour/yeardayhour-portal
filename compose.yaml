@@ -224,6 +224,15 @@ services:
         aliases:
           - mnist154
 
+  pickroom:
+    build: ./apps/pickroom
+    container_name: pickroom
+    restart: unless-stopped
+    networks:
+      portal_net:
+        aliases:
+          - pickroom
+
 networks:
   portal_net:
     name: portal_net
