@@ -215,6 +215,15 @@ services:
         aliases:
           - pokemantle-img
 
+  mnist154:
+    build: ./apps/mnist154
+    container_name: mnist154
+    restart: unless-stopped
+    networks:
+      portal_net:
+        aliases:
+          - mnist154
+
 networks:
   portal_net:
     name: portal_net

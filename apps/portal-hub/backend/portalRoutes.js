@@ -370,6 +370,7 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
         kakaolol: 'http://kakaolol:80/',
         'fastapi-lab': 'http://fastapi-lab:80/',
         drop: 'http://drop:80/api/health',
+        mnist154: 'http://mnist154:80/api/health',
       };
     }
     const base = `http://127.0.0.1:${localPort}`;

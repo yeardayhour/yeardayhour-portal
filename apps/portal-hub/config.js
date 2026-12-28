@@ -122,6 +122,18 @@ const PORTAL_CONFIG = {
       description: "WebSocket 기반 실시간 공유 화이트보드 및 비동기 백엔드 실험 공간",
       path: "/fastapi/",
       tags: ["Python", "FastAPI", "Whiteboard"]
+    },
+    {
+      id: "mnist154",
+      title: "MNIST 154B",
+      category: "도구 · AI 실험",
+      filterGroup: "tool",
+      accent: "#6D28D9",
+      accentEnd: "#4C1D95",
+      accentSoft: "rgba(109, 40, 217, 0.16)",
+      description: "가중치까지 단 154바이트의 NumPy 코드로 손글씨 숫자(0~9)를 실시간 분류하고 TTA로 정확도를 비교하는 AI 체험장",
+      path: "/mnist154/",
+      tags: ["NumPy", "154 Bytes", "TTA"]
     }
   ]
 };
