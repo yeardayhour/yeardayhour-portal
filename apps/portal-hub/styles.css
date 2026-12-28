@@ -606,6 +606,72 @@ a {
   color: var(--text-muted);
 }
 
+.health-summary-btn {
+  border: none;
+  background: none;
+  padding: 2px 6px;
+  margin-left: -4px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.16s var(--ease-settle), background-color 0.16s var(--ease-settle);
+}
+
+.health-summary-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-subtle);
+}
+
+.health-summary-btn:empty {
+  display: none;
+}
+
+.dock-recent-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.recent-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.recent-link {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: color 0.16s var(--ease-settle);
+}
+
+.recent-link:hover {
+  color: var(--accent);
+}
+
+.recent-sep {
+  color: var(--text-muted);
+  opacity: 0.55;
+  font-size: 0.72rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .section-health-summary {
   font-family: var(--font-mono);
   font-size: 0.76rem;
@@ -900,6 +966,31 @@ a {
 }
 
 .pin-btn:hover {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.card-copy-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.16s var(--ease-settle), background-color 0.16s var(--ease-settle), color 0.16s var(--ease-settle);
+}
+
+.service-card:hover .card-copy-btn,
+.card-copy-btn:focus-visible {
+  opacity: 1;
+}
+
+.card-copy-btn:hover {
   background-color: var(--bg-subtle);
   color: var(--text-primary);
 }
@@ -1299,6 +1390,38 @@ a {
   color: var(--text-primary);
 }
 
+.gb-react-btn.is-reacted {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.gb-load-more-wrap {
+  padding: 14px 0 10px;
+  display: flex;
+  justify-content: center;
+}
+
+.gb-load-more-btn {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.16s var(--ease-settle), border-color 0.16s var(--ease-settle), background-color 0.16s var(--ease-settle);
+}
+
+.gb-load-more-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background-color: var(--bg-subtle);
+}
+
 .gb-empty-state {
   padding: 56px 16px;
   text-align: center;
@@ -1450,6 +1573,193 @@ a {
   color: #ffffff;
 }
 
+/* Command Palette & Minecraft Details Modals */
+.command-sheet {
+  max-width: 520px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.cmd-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cmd-search-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+#cmd-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+#cmd-input::placeholder {
+  color: var(--text-muted);
+}
+
+.cmd-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cmd-group-label {
+  padding: 8px 10px 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.cmd-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  border-radius: 11px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: background-color 0.12s var(--ease-settle);
+}
+
+.cmd-item.is-active,
+.cmd-item:hover {
+  background-color: var(--accent-soft);
+}
+
+.cmd-item-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmd-item-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  background-color: var(--accent);
+}
+
+.cmd-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cmd-item-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-item-desc {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-item-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cmd-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.cmd-footer-hints {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  background-color: var(--bg-dock);
+}
+
+.mc-detail-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mc-detail-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-hairline);
+  font-size: 0.86rem;
+}
+
+.mc-detail-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.mc-detail-row.is-stacked {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mc-detail-label {
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mc-detail-value {
+  color: var(--text-primary);
+  font-weight: 600;
+  text-align: right;
+  word-break: break-word;
+}
+
+.mc-detail-value.is-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+}
+
+.mc-players-list {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
 .offline-banner {
   position: fixed;
   bottom: 20px;
@@ -1578,7 +1888,8 @@ a {
   .search-field input,
   .field-label input,
   .field-label textarea,
-  .modal-form input {
+  .modal-form input,
+  #cmd-input {
     font-size: 16px;
   }
 

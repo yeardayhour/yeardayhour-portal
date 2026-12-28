@@ -67,7 +67,6 @@ const PORTAL_CONFIG = {
       title: "YouTube Synk",
       category: "도구 · 워치파티",
       filterGroup: "tool",
-      featured: true,
       accent: "#DC2626",
       accentEnd: "#991B1B",
       accentSoft: "rgba(220, 38, 38, 0.16)",

@@ -30,7 +30,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=17.0">
+  <link rel="stylesheet" href="styles.css?v=18.0">
 </head>
 <body>
   <div class="ambient-backdrop" aria-hidden="true"></div>
@@ -120,7 +120,7 @@
         <div class="section-title-group">
           <h2 id="catalog-heading" class="section-title">서비스</h2>
           <span id="service-count-text" class="section-count">10개</span>
-          <span id="health-summary-text" class="section-health-summary"></span>
+          <button id="health-summary-btn" type="button" class="health-summary-btn" title="클릭하여 서비스 상태 새로고침"></button>
         </div>
 
         <div class="catalog-controls">
@@ -179,8 +179,10 @@
             <!-- Rendered dynamically via script.js -->
           </div>
           <div class="console-dock-bar">
-            <span class="dock-tip">핀 아이콘을 눌러 자주 쓰는 서비스를 상단에 고정할 수 있습니다</span>
-            <span class="dock-keys">← → 이동 · Enter 실행 · / 검색</span>
+            <div id="dock-recent-bar" class="dock-recent-bar">
+              <span class="dock-tip">핀 아이콘을 눌러 자주 쓰는 서비스를 상단에 고정할 수 있습니다</span>
+            </div>
+            <span class="dock-keys">← → ↑ ↓ 이동 · Enter 실행 · / 검색 · Ctrl+K 명령어</span>
           </div>
         </div>
         <div class="joycon-rail joycon-right" aria-hidden="true">
@@ -241,7 +243,7 @@
     <!-- Quiet Footer -->
     <footer class="portal-footer">
       <p>© 2026 yeardayhour.duckdns.org</p>
-      <p class="footer-hints">← → 카드 이동 · Enter 실행 · / 검색</p>
+      <p class="footer-hints">← → ↑ ↓ 카드 이동 · Enter 실행 · / 검색 · Ctrl+K 명령어</p>
     </footer>
   </main>
 
@@ -289,6 +291,79 @@
     </div>
   </div>
 
+  <!-- Quick Launcher Command Palette (Ctrl+K / Cmd+K) -->
+  <div id="command-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="command-modal-title">
+    <div class="modal-sheet command-sheet">
+      <div class="cmd-input-wrap">
+        <svg class="cmd-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="M21 21l-4.35-4.35"></path>
+        </svg>
+        <h3 id="command-modal-title" class="sr-only">빠른 실행 명령어</h3>
+        <input id="cmd-input" type="search" placeholder="서비스 또는 작업 검색..." aria-label="서비스 또는 작업 검색" autocomplete="off">
+        <button type="button" id="command-modal-close" class="modal-close-btn" aria-label="닫기">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="cmd-list" class="cmd-list" role="listbox" aria-label="실행 가능한 항목"></div>
+      <div class="cmd-footer-hints">
+        <span>↑ ↓ 이동 · Enter 실행 · Esc 닫기</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minecraft Server Details Modal -->
+  <div id="mc-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="mc-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="mc-modal-title" class="modal-title">마인크래프트 서버</h3>
+        <button type="button" id="mc-modal-close" class="modal-close-btn" aria-label="닫기">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="mc-modal-body" class="mc-detail-grid">
+        <div class="mc-detail-row">
+          <span class="mc-detail-label">상태</span>
+          <span id="mc-modal-status" class="mc-detail-value">확인 중</span>
+        </div>
+        <div class="mc-detail-row">
+          <span class="mc-detail-label">주소</span>
+          <span id="mc-modal-host" class="mc-detail-value is-mono">yeardayhour.duckdns.org</span>
+        </div>
+        <div class="mc-detail-row">
+          <span class="mc-detail-label">버전</span>
+          <span id="mc-modal-version" class="mc-detail-value is-mono">—</span>
+        </div>
+        <div class="mc-detail-row">
+          <span class="mc-detail-label">응답 속도</span>
+          <span id="mc-modal-latency" class="mc-detail-value is-mono">—</span>
+        </div>
+        <div class="mc-detail-row">
+          <span class="mc-detail-label">인원</span>
+          <span id="mc-modal-players-count" class="mc-detail-value is-mono">—</span>
+        </div>
+        <div id="mc-modal-motd-row" class="mc-detail-row" hidden>
+          <span class="mc-detail-label">소개</span>
+          <span id="mc-modal-motd" class="mc-detail-value"></span>
+        </div>
+        <div id="mc-modal-players-row" class="mc-detail-row is-stacked" hidden>
+          <span class="mc-detail-label">접속 중인 플레이어</span>
+          <p id="mc-modal-players" class="mc-players-list"></p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="mc-modal-refresh" class="secondary-btn">새로고침</button>
+        <button type="button" id="mc-modal-copy" class="primary-action-btn">서버 주소 복사</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Offline Indicator -->
   <div id="offline-banner" class="offline-banner" hidden role="status">
     <span class="live-dot is-offline" aria-hidden="true"></span>
@@ -298,7 +373,7 @@
   <!-- Apple-Style Dynamic Toast -->
   <div id="toast-banner" class="toast-banner" role="status" aria-live="polite" hidden></div>
 
-  <script src="config.js?v=7.0"></script>
-  <script src="script.js?v=17.0"></script>
+  <script src="config.js?v=8.0"></script>
+  <script src="script.js?v=18.0"></script>
 </body>
 </html>

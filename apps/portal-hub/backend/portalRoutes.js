@@ -197,14 +197,49 @@ async function probeHttpService(url, timeoutMs = 2500) {
   }
 }
 
+function getClientIp(req) {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) {
+    return xff.split(',')[0].trim();
+  }
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function createRateLimiter({ max, windowMs }) {
+  const hits = new Map();
+  let lastPrune = Date.now();
+  return function checkLimit(key) {
+    const now = Date.now();
+    if (now - lastPrune > windowMs) {
+      for (const [k, timestamps] of hits.entries()) {
+        const fresh = timestamps.filter((ts) => now - ts < windowMs);
+        if (fresh.length === 0) hits.delete(k);
+        else hits.set(k, fresh);
+      }
+      lastPrune = now;
+    }
+    const existing = (hits.get(key) || []).filter((ts) => now - ts < windowMs);
+    if (existing.length >= max) {
+      hits.set(key, existing);
+      return false;
+    }
+    existing.push(now);
+    hits.set(key, existing);
+    return true;
+  };
+}
+
 export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3000 }) {
   const router = express.Router();
   router.use(express.json({ limit: '64kb' }));
 
+  const checkCreateLimit = createRateLimiter({ max: 5, windowMs: 60_000 });
+  const checkDeleteLimit = createRateLimiter({ max: 10, windowMs: 5 * 60_000 });
+
   function readGuestbookData() {
     try {
       if (!fs.existsSync(dataFile)) {
-        fs.writeFileSync(dataFile, JSON.stringify([]), 'utf-8');
+        writeGuestbookData([]);
         return [];
       }
       const raw = fs.readFileSync(dataFile, 'utf-8');
@@ -217,9 +252,14 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
   }
 
   function writeGuestbookData(data) {
+    const tmpFile = `${dataFile}.tmp.${process.pid}.${Date.now()}`;
     try {
-      fs.writeFileSync(dataFile, JSON.stringify(data, null, 2), 'utf-8');
+      fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf-8');
+      fs.renameSync(tmpFile, dataFile);
     } catch (e) {
+      try {
+        if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+      } catch (_cleanupErr) {}
       console.error('[Portal API] Error writing guestbook file:', e);
     }
   }
@@ -231,6 +271,15 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
     }));
   }
 
+  // 0. Health Check (/api/health)
+  router.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      uptimeSec: Math.floor(process.uptime()),
+      timestamp: Date.now(),
+    });
+  });
+
   // 1. Guestbook API (/api/guestbook)
   router.get('/api/guestbook', (_req, res) => {
     const entries = readGuestbookData();
@@ -238,6 +287,11 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
   });
 
   router.post('/api/guestbook', (req, res) => {
+    const clientIp = getClientIp(req);
+    if (!checkCreateLimit(clientIp)) {
+      return res.status(429).json({ error: '잠시 후 다시 작성해 주세요. (요청이 너무 빠릅니다)' });
+    }
+
     const { nickname, password, message } = req.body || {};
     if (
       typeof nickname !== 'string' ||
@@ -271,6 +325,7 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
   router.post('/api/guestbook/:id/react', (req, res) => {
     const id = parseInt(req.params.id, 10);
     const emoji = req.body?.emoji;
+    const action = req.body?.action === 'remove' ? 'remove' : 'add';
     if (!ALLOWED_REACTIONS.includes(emoji)) {
       return res.status(400).json({ error: '지원하지 않는 반응입니다.' });
     }
@@ -285,13 +340,20 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
       target.reactions = {};
     }
     const curr = Number(target.reactions[emoji] || 0);
-    target.reactions[emoji] = Math.min(curr + 1, 9999);
+    target.reactions[emoji] = action === 'remove'
+      ? Math.max(0, curr - 1)
+      : Math.min(curr + 1, 9999);
     writeGuestbookData(entries);
 
     return res.json({ success: true, entries: sanitizeEntries(entries) });
   });
 
   router.delete('/api/guestbook/:id', (req, res) => {
+    const clientIp = getClientIp(req);
+    if (!checkDeleteLimit(clientIp)) {
+      return res.status(429).json({ error: '삭제 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
+    }
+
     const id = parseInt(req.params.id, 10);
     const { password } = req.body || {};
 
@@ -382,9 +444,11 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
     };
   }
 
-  router.get('/api/services/status', async (_req, res) => {
+  router.get('/api/services/status', async (req, res) => {
     const now = Date.now();
-    if (statusCache && now - statusCacheAt < STATUS_CACHE_MS) {
+    const wantFresh = req.query?.fresh === '1';
+    const canBypassCache = wantFresh && now - statusCacheAt >= 3000;
+    if (statusCache && !canBypassCache && now - statusCacheAt < STATUS_CACHE_MS) {
       return res.json(statusCache);
     }
 
@@ -419,9 +483,11 @@ export function createPortalApiRouter({ dataFile, isDocker = true, localPort = 3
       ? ['host.docker.internal', 'mc_server', '172.17.0.1', mcPublicHost]
       : [mcPublicHost];
 
-  router.get('/api/minecraft', async (_req, res) => {
+  router.get('/api/minecraft', async (req, res) => {
     const now = Date.now();
-    if (mcCache && now - mcCacheAt < MC_CACHE_MS) {
+    const wantFresh = req.query?.fresh === '1';
+    const canBypassCache = wantFresh && now - mcCacheAt >= 3000;
+    if (mcCache && !canBypassCache && now - mcCacheAt < MC_CACHE_MS) {
       return res.json(mcCache);
     }
     const result = await pingMinecraftServer(mcTargets, mcPublicHost, mcPort, 2500);

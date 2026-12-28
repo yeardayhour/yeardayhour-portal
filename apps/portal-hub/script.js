@@ -260,11 +260,82 @@ document.addEventListener("DOMContentLoaded", () => {
   const mcBtn = document.getElementById("mc-status-btn");
   const mcDot = document.getElementById("mc-status-dot");
   const mcText = document.getElementById("mc-status-text");
+  const mcModal = document.getElementById("mc-modal");
+  const mcModalClose = document.getElementById("mc-modal-close");
+  const mcModalStatus = document.getElementById("mc-modal-status");
+  const mcModalHost = document.getElementById("mc-modal-host");
+  const mcModalVersion = document.getElementById("mc-modal-version");
+  const mcModalLatency = document.getElementById("mc-modal-latency");
+  const mcModalPlayersCount = document.getElementById("mc-modal-players-count");
+  const mcModalMotdRow = document.getElementById("mc-modal-motd-row");
+  const mcModalMotd = document.getElementById("mc-modal-motd");
+  const mcModalPlayersRow = document.getElementById("mc-modal-players-row");
+  const mcModalPlayers = document.getElementById("mc-modal-players");
+  const mcModalRefresh = document.getElementById("mc-modal-refresh");
+  const mcModalCopy = document.getElementById("mc-modal-copy");
   let latestMcInfo = null;
 
-  async function fetchMinecraftStatus() {
+  function renderMcModal() {
+    const host = config.mcServerHost || "yeardayhour.duckdns.org";
+    if (mcModalHost) mcModalHost.textContent = latestMcInfo?.host || host;
+    if (!latestMcInfo) {
+      if (mcModalStatus) mcModalStatus.textContent = "확인 중";
+      if (mcModalVersion) mcModalVersion.textContent = "—";
+      if (mcModalLatency) mcModalLatency.textContent = "—";
+      if (mcModalPlayersCount) mcModalPlayersCount.textContent = "—";
+      if (mcModalMotdRow) mcModalMotdRow.hidden = true;
+      if (mcModalPlayersRow) mcModalPlayersRow.hidden = true;
+      return;
+    }
+    if (mcModalStatus) {
+      mcModalStatus.textContent = latestMcInfo.online ? "온라인" : "오프라인";
+      mcModalStatus.style.color = latestMcInfo.online ? "var(--status-online)" : "var(--status-offline)";
+    }
+    if (mcModalVersion) mcModalVersion.textContent = latestMcInfo.online ? (latestMcInfo.version || "Online") : "—";
+    if (mcModalLatency) {
+      mcModalLatency.textContent = latestMcInfo.online && typeof latestMcInfo.latencyMs === "number"
+        ? `${latestMcInfo.latencyMs}ms`
+        : "—";
+    }
+    if (mcModalPlayersCount) {
+      mcModalPlayersCount.textContent = latestMcInfo.online
+        ? `${latestMcInfo.playersOnline} / ${latestMcInfo.playersMax}명`
+        : "0명";
+    }
+    if (mcModalMotdRow && mcModalMotd) {
+      if (latestMcInfo.online && latestMcInfo.motd) {
+        mcModalMotd.textContent = latestMcInfo.motd;
+        mcModalMotdRow.hidden = false;
+      } else {
+        mcModalMotdRow.hidden = true;
+      }
+    }
+    if (mcModalPlayersRow && mcModalPlayers) {
+      const players = Array.isArray(latestMcInfo.samplePlayers) ? latestMcInfo.samplePlayers : [];
+      if (latestMcInfo.online && players.length > 0) {
+        mcModalPlayers.textContent = players.join(", ");
+        mcModalPlayersRow.hidden = false;
+      } else {
+        mcModalPlayersRow.hidden = true;
+      }
+    }
+  }
+
+  function openMcModal() {
+    if (!mcModal) return;
+    renderMcModal();
+    mcModal.hidden = false;
+  }
+
+  function closeMcModal() {
+    if (!mcModal) return;
+    mcModal.hidden = true;
+  }
+
+  async function fetchMinecraftStatus(fresh = false) {
     try {
-      const res = await fetch("/api/minecraft");
+      const url = fresh ? "/api/minecraft?fresh=1" : "/api/minecraft";
+      const res = await fetch(url);
       if (!res.ok) return;
       const data = await res.json();
       latestMcInfo = data;
@@ -276,6 +347,8 @@ document.addEventListener("DOMContentLoaded", () => {
           ? `${data.playersOnline}/${data.playersMax}명`
           : "오프라인";
       }
+      if (mcModal && !mcModal.hidden) renderMcModal();
+      if (fresh) showToast("마인크래프트 서버 상태를 새로고침했습니다.");
     } catch (_e) {
       if (mcDot) mcDot.className = "live-dot is-offline";
       if (mcText) mcText.textContent = "오프라인";
@@ -283,21 +356,26 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (mcBtn) {
-    mcBtn.addEventListener("click", () => {
+    mcBtn.addEventListener("click", openMcModal);
+  }
+  if (mcModalClose) mcModalClose.addEventListener("click", closeMcModal);
+  if (mcModal) {
+    mcModal.addEventListener("click", (e) => {
+      if (e.target === mcModal) closeMcModal();
+    });
+  }
+  if (mcModalRefresh) {
+    mcModalRefresh.addEventListener("click", () => fetchMinecraftStatus(true));
+  }
+  if (mcModalCopy) {
+    mcModalCopy.addEventListener("click", () => {
       const host = config.mcServerHost || "yeardayhour.duckdns.org";
-      let extra = " (현재 오프라인)";
-      if (latestMcInfo?.online) {
-        const players = Array.isArray(latestMcInfo.samplePlayers) && latestMcInfo.samplePlayers.length > 0
-          ? ` · 접속 중: ${latestMcInfo.samplePlayers.join(", ")}`
-          : "";
-        extra = ` (${latestMcInfo.version || "Online"} · ${latestMcInfo.playersOnline}/${latestMcInfo.playersMax}명${players})`;
-      }
-      copyToClipboard(host, `마인크래프트 서버 주소 ${host} 복사됨${extra}`);
+      copyToClipboard(host, `마인크래프트 서버 주소 ${host} 복사됨`);
     });
   }
 
   fetchMinecraftStatus();
-  setInterval(fetchMinecraftStatus, 15000);
+  setInterval(() => fetchMinecraftStatus(false), 15000);
 
   // =========================================================================
   // 6. Unified Switch Console + Asymmetric Bento Catalog + Pin + Live Health
@@ -305,7 +383,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const consoleFrameEl = document.getElementById("services-console-frame");
   const servicesListEl = document.getElementById("services-list");
   const countTextEl = document.getElementById("service-count-text");
-  const healthSummaryEl = document.getElementById("health-summary-text");
+  const healthSummaryBtn = document.getElementById("health-summary-btn");
+  const dockRecentBarEl = document.getElementById("dock-recent-bar");
   const searchInputEl = document.getElementById("service-search");
   const filterBtns = document.querySelectorAll(".segmented-control[role='tablist'] .segment-btn");
   const viewGridBtn = document.getElementById("view-grid-btn");
@@ -315,6 +394,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const PIN_STORAGE_KEY = "portal-pinned-ids";
   const DAILY_STORAGE_KEY = "portal-daily-visited";
+  const RECENT_STORAGE_KEY = "portal-recent-ids";
 
   let activeFilter = "all";
   let searchQuery = "";
@@ -339,6 +419,85 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   let pinnedIds = loadPinnedIds();
+
+  function loadRecentIds() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(RECENT_STORAGE_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  let recentIds = loadRecentIds();
+
+  function recordRecentVisit(serviceId) {
+    recentIds = [serviceId, ...recentIds.filter((id) => id !== serviceId)].slice(0, 4);
+    try {
+      localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(recentIds));
+    } catch (_e) {}
+    renderRecentDock();
+  }
+
+  function renderRecentDock() {
+    if (!dockRecentBarEl) return;
+    const validRecent = recentIds
+      .map((id) => services.find((s) => s.id === id))
+      .filter(Boolean);
+    dockRecentBarEl.innerHTML = "";
+    if (validRecent.length === 0) {
+      const tip = document.createElement("span");
+      tip.className = "dock-tip";
+      tip.textContent = "핀 아이콘을 눌러 자주 쓰는 서비스를 상단에 고정할 수 있습니다";
+      dockRecentBarEl.appendChild(tip);
+      return;
+    }
+    const label = document.createElement("span");
+    label.className = "recent-label";
+    label.textContent = "최근 방문";
+    dockRecentBarEl.appendChild(label);
+
+    validRecent.forEach((svc, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement("span");
+        sep.className = "recent-sep";
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = "·";
+        dockRecentBarEl.appendChild(sep);
+      }
+      const { fullUrl } = resolveServiceUrls(svc);
+      const link = document.createElement("a");
+      link.href = fullUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.className = "recent-link";
+      link.textContent = svc.title;
+      link.addEventListener("click", () => {
+        recordRecentVisit(svc.id);
+        if (svc.daily) markDailyVisited(svc.id);
+      });
+      dockRecentBarEl.appendChild(link);
+    });
+  }
+
+  function getKstMidnightCountdown() {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Seoul",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).formatToParts(new Date());
+      const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+      const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+      const remMins = Math.max(0, 24 * 60 - (h * 60 + m));
+      const rh = String(Math.floor(remMins / 60)).padStart(2, "0");
+      const rm = String(remMins % 60).padStart(2, "0");
+      return `${rh}:${rm}`;
+    } catch (_e) {
+      return "";
+    }
+  }
 
   function getDailyVisitedSet() {
     const today = getKstTodayKey();
@@ -527,6 +686,18 @@ document.addEventListener("DOMContentLoaded", () => {
       statusBadge.appendChild(statusDot);
       statusBadge.appendChild(statusText);
 
+      const copyCardBtn = document.createElement("button");
+      copyCardBtn.type = "button";
+      copyCardBtn.className = "card-copy-btn";
+      copyCardBtn.title = "링크 복사";
+      copyCardBtn.setAttribute("aria-label", `${service.title} 링크 복사`);
+      copyCardBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+      copyCardBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        copyToClipboard(fullUrl, `${service.title} 링크가 복사되었습니다.`);
+      });
+
       const pinBtn = document.createElement("button");
       pinBtn.type = "button";
       pinBtn.className = `pin-btn${isPinned ? " is-pinned" : ""}`;
@@ -549,6 +720,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       topRight.appendChild(statusBadge);
+      topRight.appendChild(copyCardBtn);
       topRight.appendChild(pinBtn);
 
       top.appendChild(iconBox);
@@ -568,7 +740,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (service.daily && dailySet.has(service.id)) {
         const doneEl = document.createElement("span");
         doneEl.className = "daily-done-text";
-        doneEl.textContent = "오늘 확인함";
+        const cd = getKstMidnightCountdown();
+        doneEl.textContent = cd ? `오늘 확인함 · ${cd} 후 초기화` : "오늘 확인함";
         titleRow.appendChild(doneEl);
       }
 
@@ -614,6 +787,7 @@ document.addEventListener("DOMContentLoaded", () => {
       card.addEventListener("mouseenter", () => setSelectedCard(idx));
       card.addEventListener("focus", () => setSelectedCard(idx));
       card.addEventListener("click", () => {
+        recordRecentVisit(service.id);
         if (service.daily) {
           markDailyVisited(service.id);
           setTimeout(renderCatalog, 200);
@@ -625,21 +799,27 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  async function fetchServiceStatuses() {
+  async function fetchServiceStatuses(fresh = false) {
     try {
-      const res = await fetch("/api/services/status");
+      const url = fresh ? "/api/services/status?fresh=1" : "/api/services/status";
+      const res = await fetch(url);
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.services) {
         serviceHealthMap = data.services;
         const total = services.length;
         const onlineCount = services.filter((s) => serviceHealthMap[s.id]?.status === "online").length;
-        if (healthSummaryEl) {
-          healthSummaryEl.textContent = `· ${onlineCount}/${total} 정상 응답`;
+        if (healthSummaryBtn) {
+          healthSummaryBtn.textContent = `· ${onlineCount}/${total} 정상 응답 ↻`;
         }
         renderCatalog();
+        if (fresh) showToast("서비스 상태를 새로고침했습니다.");
       }
     } catch (_e) {}
+  }
+
+  if (healthSummaryBtn) {
+    healthSummaryBtn.addEventListener("click", () => fetchServiceStatuses(true));
   }
 
   filterBtns.forEach((btn) => {
@@ -685,19 +865,272 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   applyViewMode(viewMode);
+  renderRecentDock();
   renderCatalog();
-  fetchServiceStatuses();
-  setInterval(fetchServiceStatuses, 30000);
+  fetchServiceStatuses(false);
+  setInterval(() => fetchServiceStatuses(false), 30000);
 
   // =========================================================================
-  // 7. Keyboard Navigation (Switch Arrow Launcher + / Search)
+  // 7. Command Palette (Ctrl+K / Cmd+K) & 4-Way Keyboard Navigation
   // =========================================================================
+  const cmdModal = document.getElementById("command-modal");
+  const cmdInput = document.getElementById("cmd-input");
+  const cmdList = document.getElementById("cmd-list");
+  const cmdClose = document.getElementById("command-modal-close");
+
+  let cmdItems = [];
+  let cmdActiveIndex = 0;
+
+  function buildCommandItems(query) {
+    const q = (query || "").trim().toLowerCase();
+    const svcItems = services
+      .filter((svc) => {
+        if (!q) return true;
+        return [svc.title, svc.category, svc.description, svc.path, ...(svc.tags || [])]
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      })
+      .map((svc) => {
+        const { fullUrl, displayPath } = resolveServiceUrls(svc);
+        return {
+          group: "서비스",
+          title: svc.title,
+          desc: svc.description,
+          meta: displayPath,
+          color: svc.accent || "var(--accent)",
+          run: () => {
+            recordRecentVisit(svc.id);
+            if (svc.daily) markDailyVisited(svc.id);
+            window.open(fullUrl, "_blank", "noopener,noreferrer");
+            closeCommandModal();
+          }
+        };
+      });
+
+    const actions = [
+      {
+        group: "빠른 작업",
+        title: "라이트 / 다크 테마 전환",
+        desc: "포탈 및 하위 서비스 공통 테마를 변경합니다",
+        meta: "테마",
+        color: "#0071E3",
+        run: () => {
+          if (themeBtn) themeBtn.click();
+          closeCommandModal();
+        }
+      },
+      {
+        group: "빠른 작업",
+        title: "포털 주소 복사",
+        desc: config.domainUrl || window.location.origin + "/",
+        meta: "복사",
+        color: "#0D9488",
+        run: () => {
+          copyToClipboard(config.domainUrl || window.location.origin + "/", "포털 주소가 클립보드에 복사되었습니다.");
+          closeCommandModal();
+        }
+      },
+      {
+        group: "빠른 작업",
+        title: "마인크래프트 서버 정보 열기",
+        desc: "버전, 접속 인원, 응답 속도 및 주소 복사",
+        meta: "MC",
+        color: "#16A34A",
+        run: () => {
+          closeCommandModal();
+          openMcModal();
+        }
+      },
+      {
+        group: "빠른 작업",
+        title: "서비스 상태 새로고침",
+        desc: "모든 컨테이너 헬스체크를 즉시 다시 실행합니다",
+        meta: "진단",
+        color: "#D97706",
+        run: () => {
+          closeCommandModal();
+          fetchServiceStatuses(true);
+        }
+      },
+      {
+        group: "빠른 작업",
+        title: "방명록으로 이동",
+        desc: "방명록 작성 및 목록 섹션으로 스크롤",
+        meta: "#guestbook",
+        color: "#6D28D9",
+        run: () => {
+          closeCommandModal();
+          const el = document.getElementById("guestbook");
+          if (el) el.scrollIntoView({ behavior: "smooth" });
+        }
+      }
+    ].filter((act) => {
+      if (!q) return true;
+      return `${act.title} ${act.desc} ${act.meta}`.toLowerCase().includes(q);
+    });
+
+    return [...svcItems, ...actions];
+  }
+
+  function renderCommandList() {
+    if (!cmdList) return;
+    cmdItems = buildCommandItems(cmdInput ? cmdInput.value : "");
+    cmdActiveIndex = 0;
+    cmdList.innerHTML = "";
+
+    if (cmdItems.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "cmd-empty";
+      empty.textContent = "일치하는 서비스나 작업이 없습니다.";
+      cmdList.appendChild(empty);
+      return;
+    }
+
+    let lastGroup = "";
+    cmdItems.forEach((item, idx) => {
+      if (item.group !== lastGroup) {
+        lastGroup = item.group;
+        const gLabel = document.createElement("div");
+        gLabel.className = "cmd-group-label";
+        gLabel.textContent = item.group;
+        cmdList.appendChild(gLabel);
+      }
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `cmd-item${idx === 0 ? " is-active" : ""}`;
+      btn.setAttribute("role", "option");
+      btn.setAttribute("aria-selected", idx === 0 ? "true" : "false");
+
+      const main = document.createElement("div");
+      main.className = "cmd-item-main";
+      const dot = document.createElement("span");
+      dot.className = "cmd-item-dot";
+      dot.style.backgroundColor = item.color;
+      const textWrap = document.createElement("div");
+      textWrap.className = "cmd-item-text";
+      const title = document.createElement("span");
+      title.className = "cmd-item-title";
+      title.textContent = item.title;
+      const desc = document.createElement("span");
+      desc.className = "cmd-item-desc";
+      desc.textContent = item.desc;
+      textWrap.appendChild(title);
+      textWrap.appendChild(desc);
+      main.appendChild(dot);
+      main.appendChild(textWrap);
+
+      const meta = document.createElement("span");
+      meta.className = "cmd-item-meta";
+      meta.textContent = item.meta;
+
+      btn.appendChild(main);
+      btn.appendChild(meta);
+
+      btn.addEventListener("mouseenter", () => setCmdActive(idx));
+      btn.addEventListener("click", () => item.run());
+      cmdList.appendChild(btn);
+    });
+  }
+
+  function setCmdActive(index) {
+    if (!cmdList || cmdItems.length === 0) return;
+    cmdActiveIndex = (index + cmdItems.length) % cmdItems.length;
+    const nodes = cmdList.querySelectorAll(".cmd-item");
+    nodes.forEach((node, idx) => {
+      const active = idx === cmdActiveIndex;
+      node.classList.toggle("is-active", active);
+      node.setAttribute("aria-selected", active ? "true" : "false");
+      if (active) node.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  function openCommandModal() {
+    if (!cmdModal) return;
+    if (cmdInput) cmdInput.value = "";
+    renderCommandList();
+    cmdModal.hidden = false;
+    setTimeout(() => {
+      if (cmdInput) cmdInput.focus();
+    }, 15);
+  }
+
+  function closeCommandModal() {
+    if (!cmdModal) return;
+    cmdModal.hidden = true;
+  }
+
+  if (cmdClose) cmdClose.addEventListener("click", closeCommandModal);
+  if (cmdModal) {
+    cmdModal.addEventListener("click", (e) => {
+      if (e.target === cmdModal) closeCommandModal();
+    });
+  }
+  if (cmdInput) {
+    cmdInput.addEventListener("input", renderCommandList);
+  }
+
+  function moveSelectionVertically(direction) {
+    if (visibleCards.length <= 1) return;
+    const currRect = visibleCards[selectedIndex].getBoundingClientRect();
+    const currCx = currRect.left + currRect.width / 2;
+    const currCy = currRect.top + currRect.height / 2;
+
+    let bestIdx = -1;
+    let bestRowDist = Infinity;
+    let bestColDist = Infinity;
+
+    visibleCards.forEach((card, idx) => {
+      if (idx === selectedIndex) return;
+      const r = card.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const dy = cy - currCy;
+      const isTargetDir = direction > 0 ? dy > 16 : dy < -16;
+      if (!isTargetDir) return;
+
+      const absDy = Math.abs(dy);
+      const absDx = Math.abs(cx - currCx);
+      if (absDy < bestRowDist - 12 || (Math.abs(absDy - bestRowDist) <= 12 && absDx < bestColDist)) {
+        bestRowDist = absDy;
+        bestColDist = absDx;
+        bestIdx = idx;
+      }
+    });
+
+    if (bestIdx !== -1) {
+      setSelectedCard(bestIdx);
+      visibleCards[selectedIndex].scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
   document.addEventListener("keydown", (e) => {
     const deleteModal = document.getElementById("delete-modal");
     const isDeleteOpen = deleteModal && !deleteModal.hidden;
     const isIosOpen = iosModal && !iosModal.hidden;
+    const isCmdOpen = cmdModal && !cmdModal.hidden;
+    const isMcOpen = mcModal && !mcModal.hidden;
+
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (isCmdOpen) {
+        closeCommandModal();
+      } else if (!isDeleteOpen && !isIosOpen && !isMcOpen) {
+        openCommandModal();
+      }
+      return;
+    }
 
     if (e.key === "Escape") {
+      if (isCmdOpen) {
+        closeCommandModal();
+        return;
+      }
+      if (isMcOpen) {
+        closeMcModal();
+        return;
+      }
       if (isDeleteOpen) {
         closeDeleteModal();
         return;
@@ -716,12 +1149,26 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    if (isDeleteOpen || isIosOpen) return;
+    if (isCmdOpen) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setCmdActive(cmdActiveIndex + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setCmdActive(cmdActiveIndex - 1);
+      } else if (e.key === "Enter" && cmdItems[cmdActiveIndex]) {
+        e.preventDefault();
+        cmdItems[cmdActiveIndex].run();
+      }
+      return;
+    }
+
+    if (isDeleteOpen || isIosOpen || isMcOpen) return;
 
     const tag = (document.activeElement && document.activeElement.tagName) || "";
     const isTyping = tag === "INPUT" || tag === "TEXTAREA";
 
-    if ((e.key === "/" && !isTyping) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
+    if (e.key === "/" && !isTyping) {
       if (searchInputEl) {
         e.preventDefault();
         searchInputEl.focus();
@@ -739,6 +1186,12 @@ document.addEventListener("DOMContentLoaded", () => {
       e.preventDefault();
       setSelectedCard(selectedIndex - 1);
       visibleCards[selectedIndex].scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      moveSelectionVertically(1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      moveSelectionVertically(-1);
     } else if (e.key === "Enter" && tag !== "A" && tag !== "BUTTON") {
       const targetCard = visibleCards[selectedIndex];
       if (targetCard) {
@@ -768,8 +1221,64 @@ document.addEventListener("DOMContentLoaded", () => {
   const deleteModalClose = document.getElementById("delete-modal-close");
 
   const REACTIONS = ["👍", "❤️", "🎮"];
+  const GB_NICKNAME_KEY = "portal-gb-nickname";
+  const GB_REACTED_KEY = "portal-gb-reacted";
   let guestbookEntries = [];
+  let guestbookVisibleCount = 8;
   let pendingDeleteId = null;
+
+  try {
+    const savedNick = localStorage.getItem(GB_NICKNAME_KEY);
+    if (savedNick && gbNickname && !gbNickname.value) {
+      gbNickname.value = savedNick;
+    }
+  } catch (_e) {}
+
+  function loadReactedSet() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(GB_REACTED_KEY) || "[]");
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (_e) {
+      return new Set();
+    }
+  }
+
+  let reactedSet = loadReactedSet();
+
+  function saveReactedSet() {
+    try {
+      localStorage.setItem(GB_REACTED_KEY, JSON.stringify(Array.from(reactedSet).slice(-200)));
+    } catch (_e) {}
+  }
+
+  function formatRelativeKst(dateStr) {
+    if (!dateStr || typeof dateStr !== "string") return "";
+    const m = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/);
+    if (!m) return dateStr;
+    const isoKst = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+09:00`;
+    const ts = Date.parse(isoKst);
+    if (Number.isNaN(ts)) return dateStr;
+    const diffMs = Date.now() - ts;
+    if (diffMs < 0) return dateStr;
+    const diffMin = Math.floor(diffMs / 60_000);
+    if (diffMin < 1) return "방금 전";
+    if (diffMin < 60) return `${diffMin}분 전`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour}시간 전`;
+    const todayKey = getKstTodayKey();
+    const yest = new Date(Date.now() - 86_400_000);
+    const yestKey = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(yest);
+    const entryKey = `${m[1]}-${m[2]}-${m[3]}`;
+    if (entryKey === yestKey && todayKey !== entryKey) {
+      return `어제 ${m[4]}:${m[5]}`;
+    }
+    return dateStr;
+  }
 
   if (gbMessage && gbCharCount) {
     gbMessage.addEventListener("input", () => {
@@ -816,13 +1325,19 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function reactToEntry(entryId, emoji) {
+    const key = `${entryId}:${emoji}`;
+    const alreadyReacted = reactedSet.has(key);
+    const action = alreadyReacted ? "remove" : "add";
     try {
       const res = await fetch(`/api/guestbook/${entryId}/react`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emoji })
+        body: JSON.stringify({ emoji, action })
       });
       if (!res.ok) return;
+      if (alreadyReacted) reactedSet.delete(key);
+      else reactedSet.add(key);
+      saveReactedSet();
       const data = await res.json();
       guestbookEntries = Array.isArray(data.entries) ? data.entries : [];
       renderGuestbook();
@@ -845,7 +1360,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    guestbookEntries.forEach((entry) => {
+    const visibleEntries = guestbookEntries.slice(0, guestbookVisibleCount);
+    visibleEntries.forEach((entry) => {
       const row = document.createElement("article");
       row.className = "gb-row";
 
@@ -868,7 +1384,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const createdDate = document.createElement("time");
       createdDate.className = "gb-date";
-      createdDate.textContent = entry.date || "";
+      createdDate.textContent = formatRelativeKst(entry.date || "");
+      createdDate.title = entry.date || "";
 
       authorWrap.appendChild(authorName);
       authorWrap.appendChild(createdDate);
@@ -890,11 +1407,13 @@ document.addEventListener("DOMContentLoaded", () => {
       reactionsRow.className = "gb-reactions";
       REACTIONS.forEach((emoji) => {
         const count = Number(entry.reactions?.[emoji] || 0);
+        const isReacted = reactedSet.has(`${entry.id}:${emoji}`);
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "gb-react-btn";
+        btn.className = `gb-react-btn${isReacted ? " is-reacted" : ""}`;
         btn.textContent = count > 0 ? `${emoji} ${count}` : emoji;
-        btn.setAttribute("aria-label", `${emoji} 반응 남기기`);
+        btn.setAttribute("aria-label", `${emoji} 반응 ${isReacted ? "취소" : "남기기"}`);
+        btn.setAttribute("aria-pressed", isReacted ? "true" : "false");
         btn.addEventListener("click", () => reactToEntry(entry.id, emoji));
         reactionsRow.appendChild(btn);
       });
@@ -907,6 +1426,22 @@ document.addEventListener("DOMContentLoaded", () => {
       row.appendChild(content);
       gbList.appendChild(row);
     });
+
+    const remaining = guestbookEntries.length - visibleEntries.length;
+    if (remaining > 0) {
+      const moreWrap = document.createElement("div");
+      moreWrap.className = "gb-load-more-wrap";
+      const moreBtn = document.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.className = "gb-load-more-btn";
+      moreBtn.textContent = `더 보기 (${remaining}개 남음)`;
+      moreBtn.addEventListener("click", () => {
+        guestbookVisibleCount += 8;
+        renderGuestbook();
+      });
+      moreWrap.appendChild(moreBtn);
+      gbList.appendChild(moreWrap);
+    }
   }
 
   async function fetchGuestbook() {
@@ -1019,6 +1554,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       try {
         await addGuestbook(nickname, password, message);
+        try { localStorage.setItem(GB_NICKNAME_KEY, nickname); } catch (_e) {}
         if (gbMessage) gbMessage.value = "";
         if (gbPassword) gbPassword.value = "";
         if (gbCharCount) gbCharCount.textContent = "0 / 200";
